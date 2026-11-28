@@ -3,7 +3,7 @@ import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer 
 } from 'recharts';
 import { 
-  Footprints, Flame, Play, Pause, Route, TrendingUp, Sparkles 
+  Footprints, Flame, Play, Pause, Route, TrendingUp 
 } from 'lucide-react';
 import { MockFoodItem } from '../data/mockFoodDb';
 
@@ -15,6 +15,8 @@ export interface DayDataPoint {
 
 interface AnalyticsAndStepTrackerProps {
   steps: number;
+  stepGoal?: number;
+  calorieTarget?: number;
   onStepsChange: (newSteps: number) => void;
   chartData: DayDataPoint[];
   savedFoods?: MockFoodItem[];
@@ -22,6 +24,8 @@ interface AnalyticsAndStepTrackerProps {
 
 export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = ({
   steps,
+  stepGoal = 10000,
+  calorieTarget = 2000,
   onStepsChange,
   chartData,
   savedFoods = [],
@@ -36,8 +40,9 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
   // Algorithm: 1 step = 0.04 calories burned
   const caloriesBurned = Math.round(steps * 0.04);
   const distanceKm = (steps * 0.00076).toFixed(2);
-  const stepGoal = 10000;
-  const progressPct = Math.min(100, Math.round((steps / stepGoal) * 100));
+  const safeStepGoal = Math.max(500, stepGoal);
+  const progressPct = Math.min(100, Math.round((steps / safeStepGoal) * 100));
+  const todayIntake = savedFoods.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
 
   useEffect(() => {
     if (!isWalking) return;
@@ -58,9 +63,9 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 items-stretch">
       {/* Left Column: Step Counter & Walking Activity */}
-      <div className="bg-white/40 backdrop-blur-xl border border-white/60 rounded-3xl p-6 md:p-8 shadow-xl shadow-emerald-950/5 relative overflow-hidden flex flex-col justify-between">
+      <div className="bg-white/45 dark:bg-slate-900/75 backdrop-blur-xl border border-white/60 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-xl shadow-emerald-950/5 relative overflow-hidden flex flex-col justify-between transition-colors">
         {/* Soft glow */}
-        <div className="absolute -top-16 -right-16 w-48 h-48 bg-rose-200/20 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -top-16 -right-16 w-48 h-48 bg-rose-200/20 dark:bg-rose-500/10 rounded-full blur-2xl pointer-events-none" />
 
         <div>
           {/* Header & Toggle */}
@@ -69,15 +74,15 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
               <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
                 isWalking 
                   ? 'bg-rose-500 text-white shadow-md shadow-rose-500/30' 
-                  : 'bg-rose-50 text-rose-600 border border-rose-200/60'
+                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/60'
               }`}>
                 <Footprints className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E]">
-                  Walking & Step Counter
+                <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white">
+                  Walking &amp; Step Counter
                 </h3>
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-neutral-500 dark:text-slate-400">
                   1 step = 0.04 calories burned automatically
                 </p>
               </div>
@@ -89,7 +94,7 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
               className={`px-4 py-2 rounded-2xl text-xs font-semibold flex items-center gap-2 transition-all shadow-xs active:scale-95 cursor-pointer ${
                 isWalking
                   ? 'bg-rose-500 text-white shadow-rose-500/25 ring-2 ring-rose-300'
-                  : 'bg-[#1C2E1E] hover:bg-[#28422b] text-white'
+                  : 'bg-[#1C2E1E] dark:bg-emerald-600 hover:bg-[#28422b] dark:hover:bg-emerald-500 text-white'
               }`}
             >
               {isWalking ? (
@@ -108,13 +113,13 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
 
           {/* Active Walk Banner */}
           {isWalking && (
-            <div className="mb-5 p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200 flex items-center justify-between text-xs animate-pulse">
-              <div className="flex items-center gap-2 text-emerald-800 font-medium">
+            <div className="mb-5 p-3 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between text-xs animate-pulse">
+              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-medium">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
                 <span>Live walk session:</span>
                 <span className="font-mono font-bold tabular-nums">{formatTimer(sessionSeconds)}</span>
               </div>
-              <span className="font-semibold text-emerald-700">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                 Pacing: ~110 steps/min
               </span>
             </div>
@@ -122,15 +127,15 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
 
           {/* Step & Calories Burned Metrics */}
           <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="p-4 rounded-2xl bg-white/60 border border-white/80">
-              <div className="flex items-center justify-between text-xs text-neutral-500 mb-1">
+            <div className="p-4 rounded-2xl bg-white/60 dark:bg-slate-800/70 border border-white/80 dark:border-slate-700/70">
+              <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400 mb-1">
                 <span>Steps Today</span>
-                <span className="text-[10px] text-emerald-600 font-semibold">{progressPct}%</span>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">{progressPct}%</span>
               </div>
-              <div className="text-3xl font-bold tracking-tight text-[#1C2E1E] tabular-nums">
+              <div className="text-3xl font-bold tracking-tight text-[#1C2E1E] dark:text-white tabular-nums">
                 {steps.toLocaleString()}
               </div>
-              <div className="w-full bg-neutral-200/70 h-1.5 rounded-full mt-2.5 overflow-hidden">
+              <div className="w-full bg-neutral-200/70 dark:bg-slate-700 h-1.5 rounded-full mt-2.5 overflow-hidden">
                 <div
                   className="bg-rose-400 h-full rounded-full transition-all duration-500"
                   style={{ width: `${progressPct}%` }}
@@ -138,17 +143,17 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200/70">
-              <div className="flex items-center justify-between text-xs text-rose-700 mb-1">
+            <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/35 border border-rose-200/70 dark:border-rose-900/50">
+              <div className="flex items-center justify-between text-xs text-rose-700 dark:text-rose-300 mb-1">
                 <span className="flex items-center gap-1 font-semibold">
                   <Flame className="w-3.5 h-3.5" /> Calories Burned
                 </span>
               </div>
-              <div className="text-3xl font-bold tracking-tight text-rose-600 tabular-nums">
+              <div className="text-3xl font-bold tracking-tight text-rose-600 dark:text-rose-400 tabular-nums">
                 -{caloriesBurned}{' '}
-                <span className="text-xs font-normal text-neutral-500">kcal</span>
+                <span className="text-xs font-normal text-neutral-500 dark:text-slate-400">kcal</span>
               </div>
-              <p className="text-[11px] text-neutral-500 mt-1">
+              <p className="text-[11px] text-neutral-500 dark:text-slate-400 mt-1">
                 Deducted from daily net calories
               </p>
             </div>
@@ -156,30 +161,30 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
         </div>
 
         {/* Footer stat */}
-        <div className="pt-3 border-t border-neutral-200/70 flex items-center justify-between text-xs text-neutral-500">
+        <div className="pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
-            <Route className="w-3.5 h-3.5 text-neutral-400" />
-            Estimated Distance: <strong className="text-neutral-800">{distanceKm} km</strong>
+            <Route className="w-3.5 h-3.5 text-neutral-400 dark:text-slate-500" />
+            Estimated Distance: <strong className="text-neutral-800 dark:text-slate-200">{distanceKm} km</strong>
           </span>
-          <span>Goal: 10,000 steps</span>
+          <span>Goal: {safeStepGoal.toLocaleString()} steps</span>
         </div>
       </div>
 
       {/* Right Column: Analytics AreaChart (Caloric Intake vs Burned) */}
-      <div className="bg-white/40 backdrop-blur-xl border border-white/60 rounded-3xl p-6 md:p-8 shadow-xl shadow-emerald-950/5 relative overflow-hidden flex flex-col justify-between">
+      <div className="bg-white/45 dark:bg-slate-900/75 backdrop-blur-xl border border-white/60 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-xl shadow-emerald-950/5 relative overflow-hidden flex flex-col justify-between transition-colors">
         {/* Soft glow */}
-        <div className="absolute -top-16 -left-16 w-48 h-48 bg-emerald-200/20 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -top-16 -left-16 w-48 h-48 bg-emerald-200/20 dark:bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
 
         <div>
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div>
-              <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E] flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Caloric Intake vs Burned</span>
               </h3>
-              <p className="text-xs text-neutral-500">
-                Longitudinal metabolic tracking based on {savedFoods.length} saved meal{savedFoods.length === 1 ? '' : 's'}
+              <p className="text-xs text-neutral-500 dark:text-slate-400">
+                Today: {todayIntake} / {calorieTarget.toLocaleString()} kcal target ({savedFoods.length} saved meal{savedFoods.length === 1 ? '' : 's'})
               </p>
             </div>
 
@@ -187,11 +192,11 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
             <div className="flex items-center gap-3 text-xs">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#f472b6]" />
-                <span className="text-neutral-600">Intake</span>
+                <span className="text-neutral-600 dark:text-slate-300">Intake</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#6ee7b7]" />
-                <span className="text-neutral-600">Burned</span>
+                <span className="text-neutral-600 dark:text-slate-300">Burned</span>
               </div>
             </div>
           </div>
@@ -214,12 +219,12 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
                 </defs>
                 <XAxis 
                   dataKey="day" 
-                  tick={{ fontSize: 11, fill: '#737373' }} 
-                  axisLine={{ stroke: '#e5e5e5' }}
+                  tick={{ fontSize: 11, fill: '#94a3b8' }} 
+                  axisLine={{ stroke: '#cbd5e1', strokeOpacity: 0.4 }}
                   tickLine={false}
                 />
                 <YAxis 
-                  tick={{ fontSize: 11, fill: '#737373' }} 
+                  tick={{ fontSize: 11, fill: '#94a3b8' }} 
                   axisLine={false}
                   tickLine={false}
                 />
@@ -258,9 +263,11 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
           </div>
         </div>
 
-        <div className="pt-3 border-t border-neutral-200/70 flex items-center justify-between text-xs text-neutral-500">
-          <span>Continuous Glycemic Equilibrium</span>
-          <span className="text-emerald-700 font-medium">Optimal Net Range</span>
+        <div className="pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400">
+          <span>Target: {calorieTarget.toLocaleString()} kcal / day</span>
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+            Today Burn: -{caloriesBurned} kcal
+          </span>
         </div>
       </div>
     </div>

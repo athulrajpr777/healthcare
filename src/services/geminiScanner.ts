@@ -1,4 +1,5 @@
 import { MealLog } from '../types';
+import { safeFetchJson } from '../utils/safeFetchJson';
 
 export interface ScanAnalysisResult extends Omit<MealLog, 'id' | 'timestamp'> {
   confidenceScore: number;
@@ -8,17 +9,19 @@ export async function analyzeMealPhoto(
   imageDataUrl: string,
   mealNameHint?: string
 ): Promise<ScanAnalysisResult> {
-  const response = await fetch('/api/analyze-meal', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      image: imageDataUrl,
-      fileName: mealNameHint,
-    }),
-  });
+  const payload = await safeFetchJson<{ success: boolean; data?: any; error?: string }>(
+    '/api/analyze-meal',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image: imageDataUrl,
+        fileName: mealNameHint,
+      }),
+    }
+  );
 
-  const payload = await response.json();
-  if (!response.ok || !payload.success || !payload.data) {
+  if (!payload.data) {
     throw new Error(payload?.error || 'Failed to analyze meal photo via server AI');
   }
 

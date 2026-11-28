@@ -14,10 +14,12 @@ import {
   getFirestore,
   doc,
   getDoc,
+  getDocs,
   getDocFromServer,
   setDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
   collection,
   query,
   where,
@@ -164,8 +166,19 @@ export async function testFirestoreConnection(): Promise<boolean> {
   }
 }
 
-// Ensure UserProfile document exists and return persisted dailySteps
-export async function syncUserProfile(user: User, defaultSteps = 7420): Promise<number> {
+export interface SyncedUserProfileData {
+  dailySteps: number;
+  dailyStepGoal: number;
+  dailyCalorieTarget: number;
+}
+
+// Ensure UserProfile document exists and return persisted steps & goals
+export async function syncUserProfile(
+  user: User,
+  defaultSteps = 7420,
+  defaultStepGoal = 10000,
+  defaultCalorieTarget = 2000
+): Promise<SyncedUserProfileData> {
   const userPath = `users/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
   const now = new Date().toISOString();
@@ -178,6 +191,8 @@ export async function syncUserProfile(user: User, defaultSteps = 7420): Promise<
         displayName: (user.displayName || user.email?.split('@')[0] || 'Google User').slice(0, 128),
         email: (user.email || 'user@gmail.com').slice(0, 256),
         dailySteps: defaultSteps,
+        dailyStepGoal: defaultStepGoal,
+        dailyCalorieTarget: defaultCalorieTarget,
         createdAt: now,
         updatedAt: now,
       };
@@ -185,11 +200,25 @@ export async function syncUserProfile(user: User, defaultSteps = 7420): Promise<
         profileData.photoURL = user.photoURL;
       }
       await setDoc(userRef, profileData);
-      return defaultSteps;
+      return {
+        dailySteps: defaultSteps,
+        dailyStepGoal: defaultStepGoal,
+        dailyCalorieTarget: defaultCalorieTarget,
+      };
     } else {
       const existingData = snap.data();
       const persistedSteps =
-        typeof existingData.dailySteps === 'number' ? existingData.dailySteps : defaultSteps;
+        typeof existingData.dailySteps === 'number'
+          ? Math.max(0, Math.min(200000, Math.round(existingData.dailySteps)))
+          : defaultSteps;
+      const persistedStepGoal =
+        typeof existingData.dailyStepGoal === 'number'
+          ? Math.max(500, Math.min(100000, Math.round(existingData.dailyStepGoal)))
+          : defaultStepGoal;
+      const persistedCalorieTarget =
+        typeof existingData.dailyCalorieTarget === 'number'
+          ? Math.max(800, Math.min(10000, Math.round(existingData.dailyCalorieTarget)))
+          : defaultCalorieTarget;
 
       const updateData: Record<string, unknown> = {
         displayName: (
@@ -198,14 +227,20 @@ export async function syncUserProfile(user: User, defaultSteps = 7420): Promise<
           user.email?.split('@')[0] ||
           'Google User'
         ).slice(0, 128),
-        dailySteps: Math.max(0, Math.min(200000, Math.round(persistedSteps))),
+        dailySteps: persistedSteps,
+        dailyStepGoal: persistedStepGoal,
+        dailyCalorieTarget: persistedCalorieTarget,
         updatedAt: now,
       };
       if (user.photoURL && user.photoURL.length <= 512) {
         updateData.photoURL = user.photoURL;
       }
       await updateDoc(userRef, updateData);
-      return persistedSteps;
+      return {
+        dailySteps: persistedSteps,
+        dailyStepGoal: persistedStepGoal,
+        dailyCalorieTarget: persistedCalorieTarget,
+      };
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, userPath);
@@ -231,6 +266,42 @@ export async function saveUserDailySteps(user: User, steps: number): Promise<voi
         displayName: (user.displayName || user.email?.split('@')[0] || 'Google User').slice(0, 128),
         email: (user.email || 'user@gmail.com').slice(0, 256),
         dailySteps: clampedSteps,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, userPath);
+  }
+}
+
+// Update dailyStepGoal and dailyCalorieTarget in UserProfile
+export async function saveUserTargets(
+  user: User,
+  stepGoal: number,
+  calorieTarget: number
+): Promise<void> {
+  const userPath = `users/${user.uid}`;
+  const userRef = doc(db, 'users', user.uid);
+  const clampedStepGoal = Math.max(500, Math.min(100000, Math.round(stepGoal)));
+  const clampedCalorieTarget = Math.max(800, Math.min(10000, Math.round(calorieTarget)));
+  const now = new Date().toISOString();
+
+  try {
+    const snap = await getDoc(userRef);
+    if (snap.exists()) {
+      await updateDoc(userRef, {
+        dailyStepGoal: clampedStepGoal,
+        dailyCalorieTarget: clampedCalorieTarget,
+        updatedAt: now,
+      });
+    } else {
+      await setDoc(userRef, {
+        id: user.uid,
+        displayName: (user.displayName || user.email?.split('@')[0] || 'Google User').slice(0, 128),
+        email: (user.email || 'user@gmail.com').slice(0, 256),
+        dailyStepGoal: clampedStepGoal,
+        dailyCalorieTarget: clampedCalorieTarget,
         createdAt: now,
         updatedAt: now,
       });
@@ -288,6 +359,23 @@ export async function deleteFoodLogFromFirestore(uid: string, logId: string): Pr
     await deleteDoc(doc(db, 'users', uid, 'foodLogs', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, logPath);
+  }
+}
+
+// Clear all food logs for a user safely
+export async function clearAllUserFoodLogs(uid: string): Promise<void> {
+  const collectionPath = `users/${uid}/foodLogs`;
+  try {
+    const q = query(collection(db, 'users', uid, 'foodLogs'), where('userId', '==', uid));
+    const snap = await getDocs(q);
+    if (snap.empty) return;
+    const batch = writeBatch(db);
+    snap.docs.forEach((docSnap) => {
+      batch.delete(docSnap.ref);
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, collectionPath);
   }
 }
 

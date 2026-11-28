@@ -2,22 +2,47 @@ import React, { useState, useEffect, useRef } from 'react';
 import { LoginScreen } from './components/LoginScreen';
 import { GlycoLensNavbar } from './components/GlycoLensNavbar';
 import { InteractiveHeroSection } from './components/InteractiveHeroSection';
-import { FoodScannerCard } from './components/FoodScannerCard';
 import { NutritionalAIChatCard } from './components/NutritionalAIChatCard';
-import { AIMetabolicCoachCard } from './components/AIMetabolicCoachCard';
+import { AIMetabolicCoachCard, MetabolicInsightsData } from './components/AIMetabolicCoachCard';
 import { AnalyticsAndStepTracker, DayDataPoint } from './components/AnalyticsAndStepTracker';
-import { MockFoodItem, mockFoodDatabase } from './data/mockFoodDb';
-import { Sparkles, Trash2, AlertCircle, X } from 'lucide-react';
+import { ProfileDrawer, ThemeMode } from './components/ProfileDrawer';
+import { MockFoodItem } from './data/mockFoodDb';
+import { Trash2, AlertCircle, X } from 'lucide-react';
 import {
   auth,
   logoutFirebase,
   testFirestoreConnection,
   syncUserProfile,
   saveUserDailySteps,
+  saveUserTargets,
   saveFoodLogToFirestore,
   deleteFoodLogFromFirestore,
+  clearAllUserFoodLogs,
   subscribeToUserFoodLogs,
 } from './firebase';
+
+const THEME_STORAGE_KEY = 'glycolens_theme';
+const STEP_GOAL_STORAGE_KEY = 'glycolens_step_goal';
+const CALORIE_TARGET_STORAGE_KEY = 'glycolens_calorie_target';
+
+function readStoredTheme(): ThemeMode {
+  try {
+    const val = localStorage.getItem(THEME_STORAGE_KEY);
+    return val === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function readStoredNumber(key: string, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    const num = raw ? Number(raw) : NaN;
+    return Number.isFinite(num) && num > 0 ? num : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 function parseReadableDbError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err || 'Cloud sync error');
@@ -41,13 +66,37 @@ export default function App() {
   const [userPhoto, setUserPhoto] = useState<string | undefined>(undefined);
   const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
   const [firebaseError, setFirebaseError] = useState<string | null>(null);
+
   const [dailySteps, setDailySteps] = useState<number>(7420);
+  const [dailyStepGoal, setDailyStepGoal] = useState<number>(() =>
+    readStoredNumber(STEP_GOAL_STORAGE_KEY, 10000)
+  );
+  const [dailyCalorieTarget, setDailyCalorieTarget] = useState<number>(() =>
+    readStoredNumber(CALORIE_TARGET_STORAGE_KEY, 2000)
+  );
   const [metabolicScore, setMetabolicScore] = useState<number>(89);
-  const [savedFoods, setSavedFoods] = useState<MockFoodItem[]>([
-    mockFoodDatabase[2], // Default starter item for local preview before Firestore sync
-  ]);
+  const [latestInsights, setLatestInsights] = useState<MetabolicInsightsData | null>(null);
+  const [savedFoods, setSavedFoods] = useState<MockFoodItem[]>([]);
+
+  const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
+  const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
   const stepSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync theme to document root & localStorage
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   // Chart data state
   const [chartData, setChartData] = useState<DayDataPoint[]>([
@@ -57,7 +106,7 @@ export default function App() {
     { day: 'Thu', intake: 2240, burned: 310 },
     { day: 'Fri', intake: 1980, burned: 420 },
     { day: 'Sat', intake: 2150, burned: 580 },
-    { day: 'Sun (Today)', intake: 250, burned: Math.round(7420 * 0.04) },
+    { day: 'Sun (Today)', intake: 0, burned: Math.round(7420 * 0.04) },
   ]);
 
   // Keep today's chart intake/burned synced with savedFoods and dailySteps
@@ -78,7 +127,7 @@ export default function App() {
     });
   }, [savedFoods, dailySteps]);
 
-  // Save food from scanner or AI chat to state + Firestore
+  // Save food from unified meal chat to state + Firestore
   const handleSaveToAnalytics = async (food: MockFoodItem) => {
     const foodWithId: MockFoodItem = {
       ...food,
@@ -128,8 +177,50 @@ export default function App() {
     }
   };
 
-  const scrollToLens = () => {
-    const el = document.getElementById('lens-section');
+  // Update Daily Step Goal & Daily Calorie Target
+  const handleUpdateTargets = async (stepGoal: number, calorieTarget: number) => {
+    setDailyStepGoal(stepGoal);
+    setDailyCalorieTarget(calorieTarget);
+    try {
+      localStorage.setItem(STEP_GOAL_STORAGE_KEY, String(stepGoal));
+      localStorage.setItem(CALORIE_TARGET_STORAGE_KEY, String(calorieTarget));
+    } catch {
+      // ignore storage errors
+    }
+
+    if (auth.currentUser) {
+      try {
+        await saveUserTargets(auth.currentUser, stepGoal, calorieTarget);
+      } catch (err) {
+        setFirebaseError(parseReadableDbError(err));
+      }
+    }
+  };
+
+  // Safely reset saved meals & steps (triggered only after Profile confirmation)
+  const handleResetDailyData = async () => {
+    if (stepSyncTimeoutRef.current) {
+      clearTimeout(stepSyncTimeoutRef.current);
+      stepSyncTimeoutRef.current = null;
+    }
+
+    setSavedFoods([]);
+    setDailySteps(0);
+
+    if (auth.currentUser && firebaseUid) {
+      try {
+        await Promise.all([
+          clearAllUserFoodLogs(firebaseUid),
+          saveUserDailySteps(auth.currentUser, 0),
+        ]);
+      } catch (err) {
+        setFirebaseError(parseReadableDbError(err));
+      }
+    }
+  };
+
+  const scrollToMealAnalyzer = () => {
+    const el = document.getElementById('meal-analyzer');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
@@ -163,8 +254,21 @@ export default function App() {
         setIsAuthChecking(false);
 
         try {
-          const persistedSteps = await syncUserProfile(user, 7420);
-          setDailySteps(persistedSteps);
+          const synced = await syncUserProfile(
+            user,
+            7420,
+            readStoredNumber(STEP_GOAL_STORAGE_KEY, 10000),
+            readStoredNumber(CALORIE_TARGET_STORAGE_KEY, 2000)
+          );
+          setDailySteps(synced.dailySteps);
+          setDailyStepGoal(synced.dailyStepGoal);
+          setDailyCalorieTarget(synced.dailyCalorieTarget);
+          try {
+            localStorage.setItem(STEP_GOAL_STORAGE_KEY, String(synced.dailyStepGoal));
+            localStorage.setItem(CALORIE_TARGET_STORAGE_KEY, String(synced.dailyCalorieTarget));
+          } catch {
+            // ignore storage errors
+          }
         } catch (err) {
           setFirebaseError(parseReadableDbError(err));
         }
@@ -197,11 +301,13 @@ export default function App() {
     } catch (e) {
       console.warn('Firebase logout notice:', e);
     }
+    setIsProfileOpen(false);
     setFirebaseUid(null);
     setUserPhoto(undefined);
     setFirebaseError(null);
     setDailySteps(7420);
-    setSavedFoods([mockFoodDatabase[2]]);
+    setSavedFoods([]);
+    setLatestInsights(null);
     setIsLoggedIn(false);
   };
 
@@ -230,20 +336,40 @@ export default function App() {
 
   // MAIN APPLICATION (Rendered when isLoggedIn === true)
   return (
-    <div className="flex flex-col min-h-screen bg-[#FAFBF9] text-neutral-900 overflow-x-hidden">
+    <div className="flex flex-col min-h-screen bg-[#FAFBF9] dark:bg-slate-950 text-neutral-900 dark:text-slate-100 overflow-x-hidden transition-colors duration-300">
       {/* Top Fixed Navbar */}
       <GlycoLensNavbar
         userName={userName}
         userEmail={userEmail}
         userPhoto={userPhoto}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onScanClick={scrollToMealAnalyzer}
+      />
+
+      {/* Profile Drawer (Targets, Theme Toggle, PDF Export, Share Website, Data Reset & Sign Out) */}
+      <ProfileDrawer
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        userName={userName}
+        userEmail={userEmail}
+        userPhoto={userPhoto}
+        theme={theme}
+        onThemeChange={setTheme}
+        dailySteps={dailySteps}
+        dailyStepGoal={dailyStepGoal}
+        dailyCalorieTarget={dailyCalorieTarget}
+        onUpdateTargets={handleUpdateTargets}
+        metabolicScore={metabolicScore}
+        savedFoods={savedFoods}
+        insights={latestInsights}
+        onResetDailyData={handleResetDailyData}
         onLogout={handleLogout}
-        onScanClick={scrollToLens}
       />
 
       {/* Non-blocking Cloud Sync Error Banner */}
       {firebaseError && (
         <div className="fixed top-20 inset-x-0 z-40 max-w-3xl mx-auto px-4">
-          <div className="p-3.5 rounded-2xl bg-rose-50/95 backdrop-blur-md border border-rose-200 text-xs text-rose-800 shadow-lg flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-2xl bg-rose-50/95 dark:bg-rose-950/90 backdrop-blur-md border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 shadow-lg flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
               <span>{firebaseError}</span>
@@ -251,7 +377,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setFirebaseError(null)}
-              className="p-1 rounded-lg text-rose-500 hover:text-rose-800 cursor-pointer"
+              className="p-1 rounded-lg text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer"
               aria-label="Dismiss alert"
             >
               <X className="w-4 h-4" />
@@ -264,54 +390,37 @@ export default function App() {
       <InteractiveHeroSection
         steps={dailySteps}
         metabolicScore={metabolicScore}
-        onScanClick={scrollToLens}
+        onScanClick={scrollToMealAnalyzer}
         onScrollDown={scrollToDashboard}
       />
 
       {/* DASHBOARD SUITE: Cleanly scrollable directly below the hero */}
-      <main id="dashboard-suite" className="max-w-7xl mx-auto py-16 sm:py-20 px-6 w-full space-y-12">
-        {/* Section 1: The Lens (Food Scanner) */}
-        <section id="lens-section" className="space-y-4 pt-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-2">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100/70 border border-emerald-200 text-emerald-800 text-xs font-semibold mb-2">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Multi-Spectral Food Decomposition</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-light tracking-tight text-[#1C2E1E]">
-                The Lens (Plate Scanner)
-              </h2>
-            </div>
-            <p className="text-xs text-neutral-500 max-w-sm">
-              Scan any meal photo or click a preset below to analyze protein, carbohydrates, healthy fats, and glycemic spike risk with Gemini Vision AI.
-            </p>
-          </div>
-
-          <FoodScannerCard onSaveToAnalytics={handleSaveToAnalytics} />
-        </section>
-
-        {/* Section 2: Context-Aware Nutritional AI (Voice, Text & Photo Chat) */}
-        <section id="ai-assistant-section" className="space-y-4 pt-4">
+      <main id="dashboard-suite" className="max-w-7xl mx-auto py-14 sm:py-18 px-6 w-full space-y-12">
+        {/* Section 1: Unified Meal & Nutrition Chat Analyzer */}
+        <section id="meal-analyzer" className="space-y-4 pt-4 scroll-mt-20">
           <NutritionalAIChatCard onSaveToAnalytics={handleSaveToAnalytics} />
         </section>
 
-        {/* Section 3: AI Metabolic Coach & Daily Insights */}
-        <section id="ai-coach-section" className="space-y-4 pt-4">
+        {/* Section 2: AI Metabolic Coach & Daily Insights */}
+        <section id="ai-coach-section" className="space-y-4 pt-2 scroll-mt-20">
           <AIMetabolicCoachCard
             savedFoods={savedFoods}
             dailySteps={dailySteps}
+            dailyStepGoal={dailyStepGoal}
+            dailyCalorieTarget={dailyCalorieTarget}
             onScoreUpdate={setMetabolicScore}
+            onInsightsUpdate={setLatestInsights}
           />
         </section>
 
-        {/* Section 4: Step Counter & Analytics Chart */}
-        <section id="tracker-section" className="space-y-4 pt-4">
+        {/* Section 3: Step Counter & Analytics Chart */}
+        <section id="tracker-section" className="space-y-4 pt-2 scroll-mt-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-2">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-light tracking-tight text-[#1C2E1E]">
-                Metabolic Balance & Step Burn
+              <h2 className="text-2xl sm:text-3xl font-light tracking-tight text-[#1C2E1E] dark:text-white">
+                Metabolic Balance &amp; Step Burn
               </h2>
-              <p className="text-xs text-neutral-500 mt-0.5">
+              <p className="text-xs text-neutral-500 dark:text-slate-400 mt-0.5">
                 Live walking step counter subtracting calories directly from net intake
               </p>
             </div>
@@ -319,26 +428,28 @@ export default function App() {
 
           <AnalyticsAndStepTracker
             steps={dailySteps}
+            stepGoal={dailyStepGoal}
+            calorieTarget={dailyCalorieTarget}
             onStepsChange={handleStepsChange}
             chartData={chartData}
             savedFoods={savedFoods}
           />
         </section>
 
-        {/* Section 5: Saved Food Journal Log */}
+        {/* Section 4: Saved Food Journal Log */}
         {savedFoods.length > 0 && (
-          <section className="bg-white/60 backdrop-blur-xl border border-white/80 rounded-3xl p-6 sm:p-8 shadow-xl shadow-emerald-950/5">
+          <section className="bg-white/60 dark:bg-slate-900/75 backdrop-blur-xl border border-white/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-emerald-950/5 transition-colors">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
               <div>
-                <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E]">
+                <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white">
                   Today&apos;s Saved Food Logs ({savedFoods.length})
                 </h3>
-                <p className="text-xs text-neutral-500">
-                  Continuous entries updating your 7-day caloric and glycemic history
+                <p className="text-xs text-neutral-500 dark:text-slate-400">
+                  Logged meals synced to your daily calorie &amp; glycemic analytics
                 </p>
               </div>
-              <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200/80 w-fit">
-                {savedFoods.reduce((acc, f) => acc + f.calories, 0)} Total Logged kcal
+              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-full border border-emerald-200/80 dark:border-emerald-800/70 w-fit">
+                {savedFoods.reduce((acc, f) => acc + f.calories, 0)} / {dailyCalorieTarget.toLocaleString()} kcal
               </span>
             </div>
 
@@ -346,13 +457,13 @@ export default function App() {
               {savedFoods.map((meal, idx) => (
                 <div
                   key={`${meal.id}-${idx}`}
-                  className="p-4 rounded-2xl bg-white border border-neutral-200/80 shadow-xs flex flex-col justify-between group relative"
+                  className="p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-neutral-200/80 dark:border-slate-700/80 shadow-xs flex flex-col justify-between group relative"
                 >
                   <button
                     type="button"
                     onClick={() => handleDeleteFood(meal.id)}
                     title="Remove meal log"
-                    className="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+                    className="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-neutral-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -362,25 +473,25 @@ export default function App() {
                       <img
                         src={meal.imageUrl}
                         alt={meal.name}
-                        className="w-12 h-12 rounded-xl object-cover border border-neutral-200 shrink-0"
+                        className="w-12 h-12 rounded-xl object-cover border border-neutral-200 dark:border-slate-700 shrink-0"
                       />
                     )}
                     <div className="min-w-0">
-                      <h4 className="text-xs sm:text-sm font-bold text-[#1C2E1E] truncate">
+                      <h4 className="text-xs sm:text-sm font-bold text-[#1C2E1E] dark:text-white truncate">
                         {meal.name}
                       </h4>
-                      <span className="text-[11px] text-neutral-500 block">
+                      <span className="text-[11px] text-neutral-500 dark:text-slate-400 block">
                         {meal.calories} kcal · {meal.protein} protein
                       </span>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-neutral-100 text-[11px] space-y-1">
-                    <div className="flex justify-between text-emerald-700 font-medium">
+                  <div className="pt-2 border-t border-neutral-100 dark:border-slate-700/70 text-[11px] space-y-1">
+                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
                       <span>Good:</span>
                       <span className="truncate max-w-[130px]">{meal.good}</span>
                     </div>
-                    <div className="flex justify-between text-rose-600 font-medium">
+                    <div className="flex justify-between text-rose-600 dark:text-rose-400 font-medium">
                       <span>Caution:</span>
                       <span className="truncate max-w-[130px]">{meal.bad}</span>
                     </div>
@@ -393,14 +504,10 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-neutral-200/80 py-8 px-6 text-center text-xs text-neutral-500 bg-white/70 backdrop-blur-md">
+      <footer className="mt-auto border-t border-neutral-200/80 dark:border-slate-800 py-8 px-6 text-center text-xs text-neutral-500 dark:text-slate-400 bg-white/70 dark:bg-slate-950/80 backdrop-blur-md transition-colors">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-[#1C2E1E]">GlycoLens Health</span>
-            <span>·</span>
-            <span>AI Multi-Spectral Nutrition & Step Tracker</span>
-          </div>
-          <span>Interactive 3D Avatar Engine Active</span>
+          <span className="font-semibold text-[#1C2E1E] dark:text-white">GlycoLens Health</span>
+          <span>AI Meal Analysis, Glycemic Insights &amp; Step Tracking</span>
         </div>
       </footer>
     </div>

@@ -32,12 +32,14 @@ service cloud.firestore {
     // Validation Blueprint for UserProfile
     function isValidUserProfile(data) {
       return data.keys().hasAll(['id', 'displayName', 'email']) &&
-             data.keys().hasOnly(['id', 'displayName', 'email', 'photoURL', 'dailySteps', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'displayName', 'email', 'photoURL', 'dailySteps', 'dailyStepGoal', 'dailyCalorieTarget', 'createdAt', 'updatedAt']) &&
              data.id is string && data.id.size() <= 128 && data.id == request.auth.uid &&
              data.displayName is string && data.displayName.size() <= 128 &&
              data.email is string && data.email.size() <= 256 &&
              (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512)) &&
              (!('dailySteps' in data) || (data.dailySteps is number && data.dailySteps >= 0 && data.dailySteps <= 200000)) &&
+             (!('dailyStepGoal' in data) || (data.dailyStepGoal is number && data.dailyStepGoal >= 500 && data.dailyStepGoal <= 100000)) &&
+             (!('dailyCalorieTarget' in data) || (data.dailyCalorieTarget is number && data.dailyCalorieTarget >= 800 && data.dailyCalorieTarget <= 10000)) &&
              (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
@@ -71,7 +73,7 @@ service cloud.firestore {
                     incoming().id == existing().id &&
                     incoming().email == existing().email &&
                     (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
-                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'dailySteps', 'updatedAt']);
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'dailySteps', 'dailyStepGoal', 'dailyCalorieTarget', 'updatedAt']);
       allow delete: if isOwner(userId) && isValidId(userId);
 
       // /users/{userId}/foodLogs/{logId} subcollection

@@ -1,14 +1,42 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Sparkles, Mic, MicOff, Send, Image as ImageIcon, X, 
-  Activity, CheckCircle2, BookmarkPlus, Clock, Zap, ArrowRight, CornerDownLeft 
+import {
+  Sparkles,
+  Send,
+  Camera,
+  ImagePlus,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  BookmarkPlus,
+  Clock,
+  Zap,
+  SwitchCamera,
+  Lightbulb,
+  RotateCcw,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { MockFoodItem } from '../data/mockFoodDb';
+import { safeFetchJson } from '../utils/safeFetchJson';
 
 interface NutritionalAIChatCardProps {
   onSaveToAnalytics: (food: MockFoodItem) => void;
+}
+
+interface ParsedMealBreakdown {
+  name: string;
+  sugarSpike: string;
+  sugarSpikeLevel: 'Low' | 'Medium' | 'High';
+  calories: number;
+  carbs: string;
+  protein: string;
+  fat: string;
+  fiber: string;
+  good: string;
+  bad: string;
+  glycemicIndex: number;
+  advice?: string;
+  imageUrl?: string;
 }
 
 interface ChatMessage {
@@ -17,14 +45,29 @@ interface ChatMessage {
   text: string;
   image?: string;
   time: string;
-  parsed?: {
-    name: string;
-    sugarSpike: string;
-    calories: number;
-    carbs: string;
-    protein: string;
-    fat: string;
-  };
+  parsed?: ParsedMealBreakdown;
+  isScanningImage?: boolean;
+}
+
+function getTimeContext(): { prompt: string; label: string } {
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour < 12) {
+    return { prompt: 'What did you eat for breakfast?', label: 'Morning' };
+  }
+  if (hour >= 12 && hour < 15) {
+    return { prompt: 'What did you eat for lunch?', label: 'Afternoon' };
+  }
+  if (hour >= 15 && hour < 20) {
+    return { prompt: 'What did you eat for the evening?', label: 'Evening' };
+  }
+  return { prompt: 'What did you eat for dinner?', label: 'Night' };
+}
+
+function normalizeSpikeLevel(value?: string): 'Low' | 'Medium' | 'High' {
+  const v = (value || '').toLowerCase();
+  if (v.includes('high')) return 'High';
+  if (v.includes('low')) return 'Low';
+  return 'Medium';
 }
 
 export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
@@ -33,191 +76,132 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
-  const [isTranscribing, setIsTranscribing] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [timeContextPrompt, setTimeContextPrompt] = useState('What did you eat for dinner?');
-  const [currentTimeWindow, setCurrentTimeWindow] = useState('Night Window');
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [savedMessageIds, setSavedMessageIds] = useState<Record<string, boolean>>({});
+  const [timeContext, setTimeContext] = useState(() => getTimeContext());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const recognitionRef = useRef<any>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
-  // Compute Time-Based Context
+  const createInitialGreeting = (): ChatMessage => {
+    const ctx = getTimeContext();
+    setTimeContext(ctx);
+    return {
+      id: 'init_ai',
+      sender: 'ai',
+      text: `${ctx.prompt} Type what you ate, ask a nutrition question, or share a photo using the camera or gallery below.`,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+  };
+
   useEffect(() => {
-    const now = new Date();
-    const hour = now.getHours();
-    let prompt = 'What did you eat for dinner?';
-    let windowLabel = 'Night (8:00 PM - 5:59 AM)';
-
-    if (hour >= 6 && hour < 12) {
-      prompt = 'What did you eat for breakfast?';
-      windowLabel = 'Morning (6:00 AM - 11:59 AM)';
-    } else if (hour >= 12 && hour < 15) {
-      prompt = 'What did you eat for lunch?';
-      windowLabel = 'Afternoon (12:00 PM - 2:59 PM)';
-    } else if (hour >= 15 && hour < 20) {
-      prompt = 'What did you eat for the evening?';
-      windowLabel = 'Evening (3:00 PM - 7:59 PM)';
-    }
-
-    setTimeContextPrompt(prompt);
-    setCurrentTimeWindow(windowLabel);
-
-    // Initial greeting from the AI assistant
-    setMessages([
-      {
-        id: 'init_ai',
-        sender: 'ai',
-        text: prompt,
-        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ]);
+    setMessages([createInitialGreeting()]);
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
   }, []);
 
-  // Auto scroll
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    }
   }, [messages, isAnalyzing]);
 
-  // Voice speech-to-text recognition with Gemini 3.5 Transcribe fallback
-  const toggleVoiceRecording = async () => {
-    setVoiceError(null);
-
-    if (isRecording) {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-        mediaRecorderRef.current.stop();
-      }
-      setIsRecording(false);
-      return;
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
     }
+    setIsCameraActive(false);
+  };
 
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (SpeechRecognition) {
-      try {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = false;
-        recognition.interimResults = true;
-        recognition.lang = 'en-US';
-
-        recognition.onstart = () => setIsRecording(true);
-
-        recognition.onresult = (event: any) => {
-          const transcript = Array.from(event.results)
-            .map((r: any) => r[0].transcript)
-            .join('');
-          setInputText(transcript);
-        };
-
-        recognition.onerror = () => {
-          setIsRecording(false);
-        };
-
-        recognition.onend = () => {
-          setIsRecording(false);
-        };
-
-        recognitionRef.current = recognition;
-        recognition.start();
-        return;
-      } catch {
-        setIsRecording(false);
+  const startCamera = async (overrideMode?: 'environment' | 'user') => {
+    const activeFacing = overrideMode || facingMode;
+    setCameraError(null);
+    setIsCameraActive(true);
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
       }
-    }
-
-    // Fallback: record real microphone audio and transcribe server-side with Gemini
-    if (navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const recorder = new MediaRecorder(stream);
-        audioChunksRef.current = [];
-
-        recorder.ondataavailable = (ev) => {
-          if (ev.data.size > 0) {
-            audioChunksRef.current.push(ev.data);
-          }
-        };
-
-        recorder.onstop = async () => {
-          stream.getTracks().forEach((t) => t.stop());
-          const blob = new Blob(audioChunksRef.current, {
-            type: recorder.mimeType || 'audio/webm',
-          });
-          if (blob.size === 0) return;
-
-          setIsTranscribing(true);
-          try {
-            const reader = new FileReader();
-            const base64Audio: string = await new Promise((resolve, reject) => {
-              reader.onload = () => resolve(reader.result as string);
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            });
-            const res = await fetch('/api/transcribe-audio', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                audioBase64: base64Audio,
-                mimeType: blob.type || 'audio/webm',
-              }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-              throw new Error(data?.error || 'Audio transcription failed.');
-            }
-            if (data.transcript) {
-              setInputText(data.transcript);
-            }
-          } catch (err: any) {
-            setVoiceError(err?.message || 'Unable to transcribe audio.');
-          } finally {
-            setIsTranscribing(false);
-          }
-        };
-
-        mediaRecorderRef.current = recorder;
-        recorder.start();
-        setIsRecording(true);
-      } catch {
-        setVoiceError('Microphone access denied. Please type or attach a meal image.');
-        setIsRecording(false);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: activeFacing,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
       }
-    } else {
-      setVoiceError('Voice recording is not supported in this browser.');
+    } catch {
+      setCameraError(
+        'Camera access is unavailable or was denied. You can upload a meal photo from your gallery instead.'
+      );
+      setIsCameraActive(false);
     }
   };
 
-  // Image Attachment Handler
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const toggleCameraFacing = () => {
+    const nextMode = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextMode);
+    void startCamera(nextMode);
+  };
+
+  const capturePhoto = () => {
+    if (!videoRef.current) return;
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      stopCamera();
+      void submitMessage('', dataUrl);
+    }
+  };
+
+  const handleGalleryUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setAttachedImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAttachedImage(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
-  // Send message for nutritional analysis
-  const handleSendMessage = async (textToSend?: string) => {
-    const userPrompt = (textToSend !== undefined ? textToSend : inputText).trim();
-    if (!userPrompt && !attachedImage) return;
+  const submitMessage = async (overrideText?: string, overrideImage?: string | null) => {
+    if (isAnalyzing) return;
+    const userPrompt = (overrideText !== undefined ? overrideText : inputText).trim();
+    const imageToSend = overrideImage !== undefined ? overrideImage : attachedImage;
+
+    if (!userPrompt && !imageToSend) return;
+
+    const userMsgId = `usr_${Date.now()}`;
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     const userMsg: ChatMessage = {
-      id: `usr_${Date.now()}`,
+      id: userMsgId,
       sender: 'user',
-      text: userPrompt || 'Analyzed photo upload',
-      image: attachedImage || undefined,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      text: userPrompt || 'Analyze this meal photo',
+      image: imageToSend || undefined,
+      time: nowTime,
+      isScanningImage: Boolean(imageToSend),
     };
 
     const historySnapshot = messages.slice(-6).map((m) => ({
@@ -226,46 +210,141 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
     }));
 
     setMessages((prev) => [...prev, userMsg]);
-    setInputText('');
-    const sentImage = attachedImage;
-    setAttachedImage(null);
+    if (overrideText === undefined) setInputText('');
+    if (overrideImage === undefined) setAttachedImage(null);
+    setCameraError(null);
     setIsAnalyzing(true);
-    setVoiceError(null);
 
     try {
-      const res = await fetch('/api/chat-nutrition', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: userPrompt,
-          image: sentImage,
-          localTime: new Date().toISOString(),
-          history: historySnapshot,
-        }),
-      });
+      if (imageToSend && !userPrompt) {
+        const visionPayload = await safeFetchJson<{
+          success: boolean;
+          data?: MockFoodItem & { confidence?: number };
+          error?: string;
+        }>('/api/analyze-meal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image: imageToSend,
+            fileName: 'Meal Photo',
+          }),
+        });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data?.error || 'AI nutritional analysis failed.');
+        if (!visionPayload.data) {
+          throw new Error(visionPayload.error || 'Unable to analyze meal photo.');
+        }
+
+        const d = visionPayload.data;
+        const spikeLevel = normalizeSpikeLevel(d.sugarSpikeLevel);
+
+        const parsed: ParsedMealBreakdown = {
+          name: d.name || 'Recognized Meal',
+          sugarSpikeLevel: spikeLevel,
+          sugarSpike: `${spikeLevel} (GI ~${d.glycemicIndex ?? 35})`,
+          calories: Math.round(Number(d.calories) || 350),
+          protein: d.protein || '18g',
+          carbs: d.carbs || '35g',
+          fat: d.fat || '12g',
+          fiber: d.fiber || '5g',
+          good: d.good || 'Balanced nutrient profile',
+          bad: d.bad || 'None',
+          glycemicIndex: Math.round(Number(d.glycemicIndex) || 35),
+          advice: d.advice,
+          imageUrl: imageToSend,
+        };
+
+        setMessages((prev) => [
+          ...prev.map((m) => (m.id === userMsgId ? { ...m, isScanningImage: false } : m)),
+          {
+            id: `ai_${Date.now()}`,
+            sender: 'ai',
+            text: `Identified ${parsed.name}`,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            parsed,
+          },
+        ]);
+      } else {
+        const chatPayload = await safeFetchJson<{
+          success: boolean;
+          text: string;
+          parsed?: {
+            name: string;
+            sugarSpike: string;
+            sugarSpikeLevel?: string;
+            calories: number;
+            carbs: string;
+            protein: string;
+            fat: string;
+            fiber?: string;
+            good?: string;
+            bad?: string;
+            glycemicIndex?: number;
+            advice?: string;
+          };
+          error?: string;
+        }>('/api/chat-nutrition', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: userPrompt,
+            image: imageToSend,
+            localTime: new Date().toISOString(),
+            history: historySnapshot,
+          }),
+        });
+
+        let parsed: ParsedMealBreakdown | undefined;
+        if (chatPayload.parsed) {
+          const spikeLevel = normalizeSpikeLevel(
+            chatPayload.parsed.sugarSpikeLevel || chatPayload.parsed.sugarSpike
+          );
+          parsed = {
+            name: chatPayload.parsed.name,
+            sugarSpike: chatPayload.parsed.sugarSpike,
+            sugarSpikeLevel: spikeLevel,
+            calories: chatPayload.parsed.calories,
+            carbs: chatPayload.parsed.carbs,
+            protein: chatPayload.parsed.protein,
+            fat: chatPayload.parsed.fat,
+            fiber: chatPayload.parsed.fiber || '4g',
+            good:
+              chatPayload.parsed.good ||
+              (spikeLevel === 'Low'
+                ? 'Steady glucose release & balanced nutrients'
+                : 'Provides rapid cellular energy'),
+            bad:
+              chatPayload.parsed.bad ||
+              (spikeLevel === 'High'
+                ? 'Higher glycemic load — may elevate blood sugar quickly'
+                : spikeLevel === 'Medium'
+                ? 'Moderate glycemic load'
+                : 'None'),
+            glycemicIndex:
+              chatPayload.parsed.glycemicIndex ??
+              (spikeLevel === 'High' ? 72 : spikeLevel === 'Low' ? 28 : 50),
+            advice: chatPayload.parsed.advice,
+            imageUrl: imageToSend || undefined,
+          };
+        }
+
+        setMessages((prev) => [
+          ...prev.map((m) => (m.id === userMsgId ? { ...m, isScanningImage: false } : m)),
+          {
+            id: `ai_${Date.now()}`,
+            sender: 'ai',
+            text: chatPayload.text,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            parsed,
+          },
+        ]);
       }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `ai_${Date.now()}`,
-          sender: 'ai',
-          text: data.text,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          parsed: data.parsed,
-        },
-      ]);
     } catch (err: any) {
       setMessages((prev) => [
-        ...prev,
+        ...prev.map((m) => (m.id === userMsgId ? { ...m, isScanningImage: false } : m)),
         {
           id: `ai_err_${Date.now()}`,
           sender: 'ai',
-          text: `Unable to complete AI analysis: ${err?.message || 'Please try again.'}`,
+          text: err?.message || 'Unable to complete meal analysis. Please try again.',
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
@@ -274,80 +353,173 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
     }
   };
 
-  // 1-Click Save to Analytics
-  const handleSaveParsedFood = (parsed: ChatMessage['parsed']) => {
-    if (!parsed) return;
+  const handleSaveParsedMeal = (msgId: string, parsed: ParsedMealBreakdown) => {
     confetti({
-      particleCount: 50,
-      spread: 60,
+      particleCount: 55,
+      spread: 65,
       origin: { y: 0.8 },
       colors: ['#34d399', '#f472b6', '#38bdf8', '#fbbf24'],
     });
 
-    const isHighSpike = parsed.sugarSpike.toLowerCase().includes('high');
-    const isMediumSpike = parsed.sugarSpike.toLowerCase().includes('medium');
-
     const foodItem: MockFoodItem = {
-      id: `chat_food_${Date.now()}`,
+      id: `meal_${Date.now()}`,
       name: parsed.name,
       calories: parsed.calories,
       protein: parsed.protein,
       carbs: parsed.carbs,
       fat: parsed.fat,
-      fiber: '6g',
-      good: isHighSpike ? 'Rapid Energy Available' : 'Protective Glycemic Buffer',
-      bad: isHighSpike
-        ? 'Rapid Glycemic Excursion (+40 mg/dL spike)'
-        : isMediumSpike
-        ? 'Moderate Sugar Excursion'
-        : 'None (Optimal Steady Metabolic Response)',
-      glycemicIndex: isHighSpike ? 75 : isMediumSpike ? 52 : 24,
-      advice: isHighSpike
-        ? 'Take a brisk 15-minute walk post-meal to suppress blood sugar peak.'
-        : 'Steady glucose release curve maintained.',
+      fiber: parsed.fiber,
+      good: parsed.good,
+      bad: parsed.bad,
+      glycemicIndex: parsed.glycemicIndex,
+      sugarSpikeLevel: parsed.sugarSpikeLevel,
+      advice: parsed.advice,
+      imageUrl: parsed.imageUrl,
     };
 
+    setSavedMessageIds((prev) => ({ ...prev, [msgId]: true }));
     onSaveToAnalytics(foodItem);
   };
 
-  return (
-    <div className="w-full bg-white/60 backdrop-blur-xl border border-white/80 rounded-3xl p-5 sm:p-7 shadow-xl shadow-emerald-950/5 relative overflow-hidden transition-all">
-      {/* Background bioluminescent accents */}
-      <div className="absolute top-0 right-1/4 w-64 h-64 bg-emerald-100/30 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/4 w-64 h-64 bg-rose-100/20 rounded-full blur-3xl pointer-events-none" />
+  const handleResetChat = () => {
+    stopCamera();
+    setAttachedImage(null);
+    setCameraError(null);
+    setSavedMessageIds({});
+    setMessages([createInitialGreeting()]);
+  };
 
-      {/* Header with Live Time Slot Context */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-neutral-200/80">
+  return (
+    <div className="w-full bg-white/65 dark:bg-slate-900/75 backdrop-blur-xl border border-white/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xl shadow-emerald-950/5 relative overflow-hidden transition-colors">
+      {/* Ambient soft mint and blush lighting */}
+      <div className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-200/25 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-rose-200/20 dark:bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
+
+      {/* Unified Card Header */}
+      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-neutral-200/80 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500/20 to-teal-400/20 border border-emerald-300/50 flex items-center justify-center text-emerald-700 shadow-xs">
-            <Sparkles className="w-5 h-5 text-emerald-600" />
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500/20 to-teal-400/20 border border-emerald-300/60 dark:border-emerald-700/60 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shadow-xs">
+            <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg font-semibold tracking-tight text-[#1C2E1E]">
-                Context-Aware Nutritional AI
-              </h3>
-              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/70 border border-emerald-200/70 px-2 py-0.5 rounded-full">
-                Gemini AI
-              </span>
-            </div>
-            <p className="text-xs text-neutral-500">
-              Type, speak, or upload your meal for real-time sugar spike and macro analysis
+            <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#1C2E1E] dark:text-white">
+              Meal &amp; Nutrition Chat
+            </h2>
+            <p className="text-xs text-neutral-500 dark:text-slate-400">
+              Type what you ate, ask nutrition questions, capture a photo, or upload from your gallery
             </p>
           </div>
         </div>
 
-        {/* Current Time Context Pill */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/80 border border-neutral-200/90 text-xs text-neutral-700 shadow-xs self-start sm:self-auto">
-          <Clock className="w-3.5 h-3.5 text-emerald-600" />
-          <span className="font-medium">{currentTimeWindow}</span>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white/80 dark:bg-slate-800 border border-neutral-200/90 dark:border-slate-700 text-xs text-neutral-700 dark:text-slate-200 shadow-xs">
+            <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="font-medium">{timeContext.label}</span>
+          </div>
+
+          {messages.length > 1 && (
+            <button
+              type="button"
+              onClick={handleResetChat}
+              className="px-3 py-1.5 rounded-2xl bg-white/80 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 border border-neutral-200/90 dark:border-slate-700 text-xs font-medium text-neutral-600 dark:text-slate-200 hover:text-neutral-900 dark:hover:text-white flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              title="Start new conversation"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>New Chat</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Chat Messages Feed */}
-      <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1 pb-2">
+      {/* Camera Error Notice */}
+      {cameraError && (
+        <div className="relative z-10 mb-4 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>{cameraError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCameraError(null)}
+            className="text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer"
+            aria-label="Dismiss camera error"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Inline Camera Viewfinder (opens inside the unified card when Camera button is clicked) */}
+      <AnimatePresence>
+        {isCameraActive && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="relative z-10 mb-5 rounded-3xl overflow-hidden bg-neutral-950 shadow-xl border border-neutral-800"
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-72 sm:h-80 object-cover"
+            />
+
+            {/* Viewfinder Frame */}
+            <div className="absolute inset-6 sm:inset-8 border border-white/25 rounded-2xl pointer-events-none flex items-center justify-center">
+              <div className="w-8 h-8 border-t-2 border-l-2 border-emerald-400 rounded-tl-lg absolute top-2 left-2" />
+              <div className="w-8 h-8 border-t-2 border-r-2 border-emerald-400 rounded-tr-lg absolute top-2 right-2" />
+              <div className="w-8 h-8 border-b-2 border-l-2 border-emerald-400 rounded-bl-lg absolute bottom-2 left-2" />
+              <div className="w-8 h-8 border-b-2 border-r-2 border-emerald-400 rounded-br-lg absolute bottom-2 right-2" />
+              <span className="text-xs text-white bg-black/55 px-3 py-1 rounded-full backdrop-blur-md">
+                Frame your meal inside the viewfinder
+              </span>
+            </div>
+
+            {/* Camera Controls */}
+            <div className="absolute bottom-4 inset-x-0 flex items-center justify-center gap-5 z-20">
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="px-4 py-2 rounded-xl bg-black/65 hover:bg-black/85 text-white text-xs font-medium backdrop-blur-md border border-white/20 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={capturePhoto}
+                className="w-14 h-14 rounded-full border-4 border-white bg-emerald-500 hover:bg-emerald-400 flex items-center justify-center text-white shadow-xl active:scale-90 transition-transform cursor-pointer"
+                title="Capture photo"
+                aria-label="Capture photo"
+              >
+                <Camera className="w-6 h-6" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleCameraFacing}
+                className="w-10 h-10 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-colors cursor-pointer"
+                title="Switch camera"
+                aria-label="Switch camera"
+              >
+                <SwitchCamera className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Conversation Flow */}
+      <div
+        ref={messagesContainerRef}
+        className="relative z-10 space-y-4 max-h-[460px] overflow-y-auto pr-1 pb-2"
+      >
         {messages.map((msg) => {
           const isUser = msg.sender === 'user';
+          const isSaved = Boolean(savedMessageIds[msg.id]);
+
           return (
             <motion.div
               key={msg.id}
@@ -356,107 +528,168 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
               className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
             >
               <div
-                className={`max-w-xl rounded-2xl p-4 sm:p-5 text-xs sm:text-sm shadow-xs ${
+                className={`max-w-2xl rounded-2xl p-4 sm:p-5 text-xs sm:text-sm shadow-xs ${
                   isUser
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-tr-none'
-                    : 'bg-white/90 border border-neutral-200/90 text-neutral-800 rounded-tl-none shadow-sm'
+                    : 'bg-white/95 dark:bg-slate-800/90 border border-neutral-200/90 dark:border-slate-700 text-neutral-800 dark:text-slate-100 rounded-tl-none shadow-sm'
                 }`}
               >
-                {/* User attached photo thumbnail */}
+                {/* User photo thumbnail with live green laser scan sweep while analyzing */}
                 {msg.image && (
-                  <div className="mb-2.5 rounded-xl overflow-hidden border border-white/20 max-h-48">
-                    <img src={msg.image} alt="Uploaded meal" className="w-full object-cover" />
+                  <div className="relative mb-2.5 rounded-xl overflow-hidden border border-white/25 max-h-56">
+                    <img
+                      src={msg.image}
+                      alt="Meal photo"
+                      className="w-full max-h-56 object-cover"
+                    />
+                    {msg.isScanningImage && (
+                      <motion.div
+                        initial={{ top: '0%' }}
+                        animate={{ top: ['0%', '94%', '0%'] }}
+                        transition={{ repeat: Infinity, duration: 1.6, ease: 'easeInOut' }}
+                        className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-300 to-transparent shadow-[0_0_16px_#34d399]"
+                      />
+                    )}
                   </div>
                 )}
 
-                {/* AI Structured Output or Simple Text */}
                 {msg.parsed ? (
-                  <div className="space-y-3">
-                    {/* Food Identified */}
-                    <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-                      <span className="font-semibold text-neutral-500 text-xs">Food Identified:</span>
-                      <span className="font-bold text-sm text-[#1C2E1E]">{msg.parsed.name}</span>
+                  <div className="space-y-3.5">
+                    {/* Dish Title & Calories */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100 dark:border-slate-700/70">
+                      <div>
+                        <div className="text-[11px] font-medium text-neutral-500 dark:text-slate-400">
+                          Meal Identified
+                        </div>
+                        <h3 className="text-base sm:text-lg font-semibold text-[#1C2E1E] dark:text-white">
+                          {msg.parsed.name}
+                        </h3>
+                      </div>
+                      <div className="sm:text-right shrink-0">
+                        <div className="text-xl sm:text-2xl font-bold text-[#1C2E1E] dark:text-white tabular-nums">
+                          {msg.parsed.calories}{' '}
+                          <span className="text-xs font-medium text-neutral-500 dark:text-slate-400">kcal</span>
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Sugar Spike Highlight (Mandatory High Priority) */}
+                    {/* Blood Sugar / Glycemic Impact Highlight */}
                     <div
                       className={`p-3 rounded-xl border flex items-start gap-2.5 ${
-                        msg.parsed.sugarSpike.toLowerCase().includes('low')
-                          ? 'bg-emerald-50/90 border-emerald-200 text-emerald-900'
-                          : msg.parsed.sugarSpike.toLowerCase().includes('high')
-                          ? 'bg-rose-50/90 border-rose-200 text-rose-900'
-                          : 'bg-amber-50/90 border-amber-200 text-amber-900'
+                        msg.parsed.sugarSpikeLevel === 'Low'
+                          ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200'
+                          : msg.parsed.sugarSpikeLevel === 'High'
+                          ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200'
+                          : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200'
                       }`}
                     >
                       <Zap
                         className={`w-4 h-4 shrink-0 mt-0.5 ${
-                          msg.parsed.sugarSpike.toLowerCase().includes('low')
-                            ? 'text-emerald-600'
-                            : msg.parsed.sugarSpike.toLowerCase().includes('high')
-                            ? 'text-rose-600'
-                            : 'text-amber-600'
+                          msg.parsed.sugarSpikeLevel === 'Low'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : msg.parsed.sugarSpikeLevel === 'High'
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-amber-600 dark:text-amber-400'
                         }`}
                       />
                       <div>
                         <div className="font-bold text-xs">
-                          Sugar Spike Potential:{' '}
-                          <span className="uppercase underline">
-                            {msg.parsed.sugarSpike.split(' ')[0]}
-                          </span>
+                          Blood Sugar Impact: {msg.parsed.sugarSpikeLevel}
                         </div>
                         <p className="text-[11px] opacity-90 mt-0.5">{msg.parsed.sugarSpike}</p>
                       </div>
                     </div>
 
-                    {/* Macro Grid */}
-                    <div className="grid grid-cols-4 gap-2 text-center pt-1">
-                      <div className="p-2 rounded-xl bg-neutral-50 border border-neutral-100">
-                        <span className="text-[10px] text-neutral-400 font-semibold block uppercase">
-                          Calories
-                        </span>
-                        <span className="text-xs font-bold text-neutral-800">
-                          {msg.parsed.calories} kcal
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-neutral-50 border border-neutral-100">
-                        <span className="text-[10px] text-neutral-400 font-semibold block uppercase">
-                          Carbs
-                        </span>
-                        <span className="text-xs font-bold text-neutral-800">
-                          {msg.parsed.carbs}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-neutral-50 border border-neutral-100">
-                        <span className="text-[10px] text-neutral-400 font-semibold block uppercase">
+                    {/* Macros Grid */}
+                    <div className="grid grid-cols-4 gap-2 text-center">
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900/70 border border-neutral-100 dark:border-slate-700/70">
+                        <span className="text-[10px] text-neutral-500 dark:text-slate-400 font-semibold block uppercase">
                           Protein
                         </span>
-                        <span className="text-xs font-bold text-emerald-700">
+                        <span className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {msg.parsed.protein}
                         </span>
                       </div>
-                      <div className="p-2 rounded-xl bg-neutral-50 border border-neutral-100">
-                        <span className="text-[10px] text-neutral-400 font-semibold block uppercase">
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900/70 border border-neutral-100 dark:border-slate-700/70">
+                        <span className="text-[10px] text-neutral-500 dark:text-slate-400 font-semibold block uppercase">
+                          Carbs
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold text-neutral-800 dark:text-slate-100 tabular-nums">
+                          {msg.parsed.carbs}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900/70 border border-neutral-100 dark:border-slate-700/70">
+                        <span className="text-[10px] text-neutral-500 dark:text-slate-400 font-semibold block uppercase">
                           Fat
                         </span>
-                        <span className="text-xs font-bold text-neutral-800">
+                        <span className="text-xs sm:text-sm font-bold text-neutral-800 dark:text-slate-100 tabular-nums">
                           {msg.parsed.fat}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900/70 border border-neutral-100 dark:border-slate-700/70">
+                        <span className="text-[10px] text-neutral-500 dark:text-slate-400 font-semibold block uppercase">
+                          Fiber
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          {msg.parsed.fiber}
                         </span>
                       </div>
                     </div>
 
-                    {/* Save to Analytics Action Button */}
-                    <div className="pt-2 flex items-center justify-between gap-3">
-                      <span className="text-[11px] text-emerald-700 font-medium flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        Ready to save to analytics.
-                      </span>
+                    {/* Good Nutrients (Mint Green) vs Cautionary Notes (Blush Pink) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/50 space-y-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>Good Nutrients</span>
+                        </div>
+                        <p className="text-xs font-medium text-emerald-900 dark:text-emerald-200">{msg.parsed.good}</p>
+                      </div>
 
+                      <div className="p-3 rounded-xl bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-900/50 space-y-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
+                          <AlertCircle className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
+                          <span>Cautionary Notes</span>
+                        </div>
+                        <p className="text-xs font-medium text-rose-800 dark:text-rose-200">
+                          {msg.parsed.bad === 'None'
+                            ? 'None — balanced profile'
+                            : msg.parsed.bad}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Concise Metabolic Advice */}
+                    {msg.parsed.advice && (
+                      <div className="p-2.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200/70 dark:border-teal-800/50 flex items-start gap-2 text-xs text-teal-900 dark:text-teal-200">
+                        <Lightbulb className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+                        <span>{msg.parsed.advice}</span>
+                      </div>
+                    )}
+
+                    {/* Save to Analytics Button inside Conversation */}
+                    <div className="pt-1 flex items-center justify-end">
                       <button
-                        onClick={() => handleSaveParsedFood(msg.parsed)}
-                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                        type="button"
+                        disabled={isSaved}
+                        onClick={() => handleSaveParsedMeal(msg.id, msg.parsed!)}
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
+                          isSaved
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default'
+                            : 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95'
+                        }`}
                       >
-                        <BookmarkPlus className="w-3.5 h-3.5" />
-                        <span>Save to Analytics</span>
+                        {isSaved ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Saved to Analytics</span>
+                          </>
+                        ) : (
+                          <>
+                            <BookmarkPlus className="w-3.5 h-3.5" />
+                            <span>Save to Analytics</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -464,7 +697,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
                   <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
                 )}
               </div>
-              <span className="text-[10px] text-neutral-400 mt-1 px-1">{msg.time}</span>
+              <span className="text-[10px] text-neutral-400 dark:text-slate-500 mt-1 px-1">{msg.time}</span>
             </motion.div>
           );
         })}
@@ -473,135 +706,106 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
           <motion.div
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex items-center gap-2 p-3.5 rounded-2xl bg-white/80 border border-neutral-200 text-xs text-neutral-600 w-fit"
+            className="flex items-center gap-2.5 p-3.5 rounded-2xl bg-white/90 dark:bg-slate-800 border border-neutral-200 dark:border-slate-700 text-xs text-neutral-700 dark:text-slate-200 w-fit shadow-xs"
           >
             <div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            <span>Analyzing nutritional breakdown & glycemic spike with Gemini AI...</span>
+            <span>Analyzing nutrients, calories &amp; blood sugar impact...</span>
           </motion.div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
-      {/* Suggested Quick Food Prompts */}
-      <div className="mt-4 pt-3 border-t border-neutral-200/70">
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none text-[11px]">
-          <span className="text-neutral-400 font-medium shrink-0">Quick ask:</span>
-          {[
-            'Oatmeal with blueberries & chia',
-            '2 slices of cheese pizza',
-            'Chicken breast with quinoa & broccoli',
-            'Masala dosa with coconut chutney',
-          ].map((sample, idx) => (
-            <button
-              key={idx}
-              onClick={() => handleSendMessage(sample)}
-              className="px-2.5 py-1 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200 text-neutral-600 hover:text-emerald-700 whitespace-nowrap transition-colors cursor-pointer shrink-0"
-            >
-              {sample}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Attached Image Preview */}
+      {/* Attached Gallery Photo Preview */}
       {attachedImage && (
-        <div className="relative mb-3 inline-block">
-          <img
-            src={attachedImage}
-            alt="Attachment"
-            className="w-16 h-16 rounded-xl object-cover border border-emerald-300 shadow-xs"
-          />
-          <button
-            onClick={() => setAttachedImage(null)}
-            className="absolute -top-2 -right-2 p-1 rounded-full bg-rose-500 text-white hover:bg-rose-600 cursor-pointer shadow-xs"
-          >
-            <X className="w-3 h-3" />
-          </button>
+        <div className="relative z-10 mt-3 pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center gap-3">
+          <div className="relative inline-block">
+            <img
+              src={attachedImage}
+              alt="Selected meal"
+              className="w-16 h-16 rounded-xl object-cover border border-emerald-300 dark:border-emerald-700 shadow-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setAttachedImage(null)}
+              className="absolute -top-2 -right-2 p-1 rounded-full bg-rose-500 text-white hover:bg-rose-600 cursor-pointer shadow-xs"
+              aria-label="Remove attached photo"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+          <div className="text-xs text-neutral-600 dark:text-slate-300">
+            <p className="font-medium text-[#1C2E1E] dark:text-white">Meal photo ready</p>
+            <p className="text-[11px] text-neutral-500 dark:text-slate-400">
+              Add an optional note or press Send to analyze.
+            </p>
+          </div>
         </div>
       )}
 
-      {/* Voice Error Notice */}
-      {voiceError && (
-        <div className="mb-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between">
-          <span>{voiceError}</span>
-          <button
-            type="button"
-            onClick={() => setVoiceError(null)}
-            className="text-rose-500 hover:text-rose-800 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Input Bar: Text, Voice Transcription, Image Attach, and Send */}
-      <div className="relative flex items-center gap-2 pt-1">
+      {/* Unified Chat Input Bar: Camera + Gallery Upload + Text Input + Send */}
+      <div className="relative z-10 mt-4 pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center gap-2">
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          onChange={handleImageUpload}
+          onChange={handleGalleryUpload}
           className="hidden"
         />
 
-        {/* Attach Image Button */}
+        {/* 1. Camera Capture Button */}
+        <button
+          type="button"
+          onClick={() => (isCameraActive ? stopCamera() : void startCamera())}
+          disabled={isAnalyzing}
+          className={`p-2.5 rounded-2xl border transition-colors cursor-pointer shadow-xs shrink-0 ${
+            isCameraActive
+              ? 'bg-emerald-600 text-white border-emerald-600'
+              : 'bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-neutral-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border-neutral-200 dark:border-slate-700'
+          }`}
+          title="Capture meal photo with camera"
+          aria-label="Capture meal photo with camera"
+        >
+          <Camera className="w-4 h-4" />
+        </button>
+
+        {/* 2. Gallery Upload Button */}
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="p-2.5 rounded-2xl bg-white hover:bg-neutral-50 text-neutral-500 hover:text-neutral-800 border border-neutral-200 transition-colors cursor-pointer shadow-xs"
-          title="Attach meal picture"
+          disabled={isAnalyzing}
+          className="p-2.5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-neutral-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-neutral-200 dark:border-slate-700 transition-colors cursor-pointer shadow-xs shrink-0"
+          title="Upload food photo from gallery"
+          aria-label="Upload food photo from gallery"
         >
-          <ImageIcon className="w-4 h-4" />
+          <ImagePlus className="w-4 h-4" />
         </button>
 
-        {/* Voice Recording / Live Transcription Button */}
-        <button
-          type="button"
-          onClick={toggleVoiceRecording}
-          disabled={isTranscribing}
-          className={`p-2.5 rounded-2xl border transition-all cursor-pointer shadow-xs flex items-center justify-center ${
-            isRecording
-              ? 'bg-rose-500 text-white border-rose-600 animate-pulse'
-              : isTranscribing
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-white hover:bg-neutral-50 text-neutral-500 hover:text-emerald-700 border-neutral-200'
-          }`}
-          title={isRecording ? 'Listening... click to stop' : 'Record voice meal log'}
-        >
-          {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-        </button>
-
-        {/* Text Input */}
+        {/* 3. Text Input + Send Button */}
         <div className="relative flex-1">
           <input
             type="text"
-            placeholder={
-              isRecording
-                ? 'Listening to your meal description...'
-                : isTranscribing
-                ? 'Transcribing voice with Gemini AI...'
-                : `Type meal, question, or "${timeContextPrompt}"...`
-            }
+            placeholder="What did you eat? Type a meal or ask a question..."
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                handleSendMessage();
+                void submitMessage();
               }
             }}
-            className="w-full pl-4 pr-10 py-2.5 rounded-2xl bg-white border border-neutral-200 text-xs sm:text-sm text-neutral-900 placeholder-neutral-400 focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400 transition-all shadow-inner"
+            disabled={isAnalyzing}
+            className="w-full px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-neutral-200 dark:border-slate-700 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-slate-400 focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400 transition-all shadow-inner"
           />
         </div>
 
-        {/* Send Button */}
         <button
           type="button"
-          onClick={() => handleSendMessage()}
-          disabled={!inputText.trim() && !attachedImage}
-          className="p-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed shrink-0"
+          onClick={() => void submitMessage()}
+          disabled={isAnalyzing || (!inputText.trim() && !attachedImage)}
+          className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed shrink-0 flex items-center gap-1.5"
+          aria-label="Send message"
         >
           <Send className="w-4 h-4" />
+          <span className="hidden sm:inline">Send</span>
         </button>
       </div>
     </div>

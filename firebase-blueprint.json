@@ -10,6 +10,8 @@
         "email": { "type": "string", "maxLength": 256 },
         "photoURL": { "type": "string", "maxLength": 512 },
         "dailySteps": { "type": "number" },
+        "dailyStepGoal": { "type": "number" },
+        "dailyCalorieTarget": { "type": "number" },
         "createdAt": { "type": "string", "maxLength": 64 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
