@@ -394,27 +394,43 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onThemeChange('light')}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    aria-pressed={theme === 'light'}
+                    className={`relative py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors duration-300 cursor-pointer ${
                       theme === 'light'
-                        ? 'bg-white text-[#1C2E1E] shadow-xs border border-emerald-200'
+                        ? 'text-[#1C2E1E]'
                         : 'text-neutral-600 dark:text-slate-300 hover:text-neutral-900 dark:hover:text-white'
                     }`}
                   >
-                    <Sun className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Light Theme</span>
+                    {theme === 'light' && (
+                      <motion.span
+                        layoutId="profile-theme-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-lg bg-white shadow-xs border border-emerald-200"
+                      />
+                    )}
+                    <Sun className="relative z-10 w-3.5 h-3.5 text-amber-500" />
+                    <span className="relative z-10">Light Theme</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onThemeChange('dark')}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    aria-pressed={theme === 'dark'}
+                    className={`relative py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors duration-300 cursor-pointer ${
                       theme === 'dark'
-                        ? 'bg-slate-950 text-white shadow-xs border border-emerald-500/40'
+                        ? 'text-white'
                         : 'text-neutral-600 dark:text-slate-300 hover:text-neutral-900 dark:hover:text-white'
                     }`}
                   >
-                    <Moon className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Dark Theme</span>
+                    {theme === 'dark' && (
+                      <motion.span
+                        layoutId="profile-theme-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-lg bg-slate-950 shadow-xs border border-emerald-500/40"
+                      />
+                    )}
+                    <Moon className="relative z-10 w-3.5 h-3.5 text-emerald-400" />
+                    <span className="relative z-10">Dark Theme</span>
                   </button>
                 </div>
               </div>

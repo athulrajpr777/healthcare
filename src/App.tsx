@@ -82,10 +82,31 @@ export default function App() {
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
   const stepSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isInitialThemeMountRef = useRef<boolean>(true);
+  const themeTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Sync theme to document root & localStorage
+  // Sync theme to document root & localStorage with smooth cross-fade on toggle
   useEffect(() => {
     const root = document.documentElement;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (isInitialThemeMountRef.current) {
+      isInitialThemeMountRef.current = false;
+    } else if (!prefersReducedMotion) {
+      root.classList.add('theme-transition');
+      // Commit transition styles before toggling .dark so all browsers interpolate cleanly
+      void root.offsetWidth;
+      if (themeTransitionTimerRef.current) {
+        clearTimeout(themeTransitionTimerRef.current);
+      }
+      themeTransitionTimerRef.current = setTimeout(() => {
+        root.classList.remove('theme-transition');
+        themeTransitionTimerRef.current = null;
+      }, 380);
+    }
+
     if (theme === 'dark') {
       root.classList.add('dark');
     } else {
@@ -97,6 +118,15 @@ export default function App() {
       // ignore storage errors
     }
   }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (themeTransitionTimerRef.current) {
+        clearTimeout(themeTransitionTimerRef.current);
+      }
+      document.documentElement.classList.remove('theme-transition');
+    };
+  }, []);
 
   // Chart data state
   const [chartData, setChartData] = useState<DayDataPoint[]>([

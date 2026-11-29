@@ -92,9 +92,11 @@ export const InteractiveHeroSection: React.FC<InteractiveHeroSectionProps> = ({
           preload="auto"
           loop
         />
-        {/* Soft pearl / dark scrim overlays: keep 3D video vibrant while ensuring text legibility */}
-        <div className="absolute inset-0 bg-gradient-to-r from-white via-white/80 to-white/20 dark:from-slate-950 dark:via-slate-950/85 dark:to-slate-950/35 lg:to-transparent dark:lg:to-slate-950/20 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#FAFBF9] dark:from-slate-950 via-transparent to-transparent pointer-events-none" />
+        {/* Soft pearl / dark scrim overlays: layered with opacity transitions for smooth theme cross-fade */}
+        <div className="absolute inset-0 bg-gradient-to-r from-white via-white/80 to-white/20 lg:to-transparent opacity-100 dark:opacity-0 transition-opacity duration-300 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#FAFBF9] via-transparent to-transparent opacity-100 dark:opacity-0 transition-opacity duration-300 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/85 to-slate-950/35 lg:to-slate-950/20 opacity-0 dark:opacity-100 transition-opacity duration-300 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-0 dark:opacity-100 transition-opacity duration-300 pointer-events-none" />
       </div>
 
       {/* CONTENT OVERLAY: Directly positioned over the 3D video */}
