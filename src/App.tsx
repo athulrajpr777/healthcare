@@ -366,7 +366,14 @@ export default function App() {
 
   // MAIN APPLICATION (Rendered when isLoggedIn === true)
   return (
-    <div className="flex flex-col min-h-screen bg-[#FAFBF9] dark:bg-slate-950 text-neutral-900 dark:text-slate-100 overflow-x-hidden transition-colors duration-300">
+    <div className="relative flex flex-col min-h-screen bg-[#FAFBF9] dark:bg-slate-950 text-neutral-900 dark:text-slate-100 overflow-x-hidden transition-colors duration-300">
+      {/* Ambient bioluminescent background blooms */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="animate-aura-breathe absolute top-[38%] -left-28 w-[34rem] h-[34rem] bg-emerald-200/30 dark:bg-emerald-500/12 rounded-full blur-[130px]" />
+        <div className="animate-aura-breathe absolute top-[62%] -right-28 w-[32rem] h-[32rem] bg-rose-200/25 dark:bg-rose-500/10 rounded-full blur-[130px]" />
+        <div className="absolute bottom-[-10%] left-1/3 w-[28rem] h-[28rem] bg-teal-200/20 dark:bg-teal-500/10 rounded-full blur-[120px]" />
+      </div>
+
       {/* Top Fixed Navbar */}
       <GlycoLensNavbar
         userName={userName}
@@ -425,7 +432,7 @@ export default function App() {
       />
 
       {/* DASHBOARD SUITE: Cleanly scrollable directly below the hero */}
-      <main id="dashboard-suite" className="max-w-7xl mx-auto py-14 sm:py-18 px-6 w-full space-y-12">
+      <main id="dashboard-suite" className="relative z-10 max-w-7xl mx-auto py-14 sm:py-18 px-6 w-full space-y-12">
         {/* Section 1: Unified Meal & Nutrition Chat Analyzer */}
         <section id="meal-analyzer" className="space-y-4 pt-4 scroll-mt-20">
           <NutritionalAIChatCard onSaveToAnalytics={handleSaveToAnalytics} />
@@ -447,7 +454,7 @@ export default function App() {
         <section id="tracker-section" className="space-y-4 pt-2 scroll-mt-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-2">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-light tracking-tight text-[#1C2E1E] dark:text-white">
+              <h2 className="font-display text-2xl sm:text-3xl font-light tracking-tight text-[#1C2E1E] dark:text-white">
                 Metabolic Balance &amp; Step Burn
               </h2>
               <p className="text-xs text-neutral-500 dark:text-slate-400 mt-0.5">
@@ -468,17 +475,17 @@ export default function App() {
 
         {/* Section 4: Saved Food Journal Log */}
         {savedFoods.length > 0 && (
-          <section className="bg-white/60 dark:bg-slate-900/75 backdrop-blur-xl border border-white/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-emerald-950/5 transition-colors">
+          <section className="glyco-card rounded-3xl p-6 sm:p-8 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
               <div>
-                <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white">
+                <h3 className="font-display text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white">
                   Today&apos;s Saved Food Logs ({savedFoods.length})
                 </h3>
                 <p className="text-xs text-neutral-500 dark:text-slate-400">
                   Logged meals synced to your daily calorie &amp; glycemic analytics
                 </p>
               </div>
-              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-full border border-emerald-200/80 dark:border-emerald-800/70 w-fit">
+              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 px-3 py-1.5 rounded-full border border-emerald-200/80 dark:border-emerald-700/70 glow-mint w-fit">
                 {savedFoods.reduce((acc, f) => acc + f.calories, 0)} / {dailyCalorieTarget.toLocaleString()} kcal
               </span>
             </div>
@@ -487,7 +494,7 @@ export default function App() {
               {savedFoods.map((meal, idx) => (
                 <div
                   key={`${meal.id}-${idx}`}
-                  className="p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-neutral-200/80 dark:border-slate-700/80 shadow-xs flex flex-col justify-between group relative"
+                  className="p-4 rounded-2xl bg-white/90 dark:bg-slate-800/85 border border-neutral-200/80 dark:border-slate-700/80 glyco-tile flex flex-col justify-between group relative hover:-translate-y-0.5"
                 >
                   <button
                     type="button"
@@ -534,9 +541,10 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-neutral-200/80 dark:border-slate-800 py-8 px-6 text-center text-xs text-neutral-500 dark:text-slate-400 bg-white/70 dark:bg-slate-950/80 backdrop-blur-md transition-colors">
+      <footer className="relative z-10 mt-auto border-t border-neutral-200/80 dark:border-slate-800/80 py-8 px-6 text-center text-xs text-neutral-500 dark:text-slate-400 bg-white/75 dark:bg-slate-950/80 backdrop-blur-xl transition-colors">
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/35 to-transparent pointer-events-none" />
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span className="font-semibold text-[#1C2E1E] dark:text-white">GlycoLens Health</span>
+          <span className="font-display font-semibold text-[#1C2E1E] dark:text-white">GlycoLens Health</span>
           <span>AI Meal Analysis, Glycemic Insights &amp; Step Tracking</span>
         </div>
       </footer>

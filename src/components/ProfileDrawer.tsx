@@ -231,12 +231,12 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="User Profile and Settings"
-            className="relative z-10 w-full max-w-md h-full bg-[#FAFBF9] dark:bg-slate-950 text-neutral-900 dark:text-slate-100 border-l border-neutral-200/80 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-w-md h-full bg-[#FAFBF9]/95 dark:bg-slate-950/95 backdrop-blur-2xl text-neutral-900 dark:text-slate-100 border-l border-white/80 dark:border-emerald-500/20 shadow-[-16px_0_60px_-15px_rgba(16,185,129,0.22)] dark:shadow-[-16px_0_70px_-12px_rgba(16,185,129,0.26)] flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-6 py-4 border-b border-neutral-200/80 dark:border-slate-800 flex items-center justify-between bg-white/80 dark:bg-slate-900/80 backdrop-blur-md shrink-0">
+            <div className="px-6 py-4 border-b border-neutral-200/80 dark:border-slate-800/80 flex items-center justify-between bg-white/80 dark:bg-slate-900/80 backdrop-blur-md shrink-0">
               <div>
-                <h2 className="text-base font-semibold tracking-tight text-[#1C2E1E] dark:text-white">
+                <h2 className="font-display text-base font-semibold tracking-tight text-[#1C2E1E] dark:text-white">
                   Profile &amp; Settings
                 </h2>
                 <p className="text-xs text-neutral-500 dark:text-slate-400">
@@ -257,7 +257,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {/* 1. User Identity Card */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-neutral-200/80 dark:border-slate-800 shadow-xs space-y-4">
+              <div className="p-4 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-white/90 dark:border-slate-800 glyco-tile space-y-4">
                 <div className="flex items-center gap-3.5">
                   {userPhoto && !imgFailed ? (
                     <img
@@ -265,16 +265,16 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                       alt={userName}
                       referrerPolicy="no-referrer"
                       onError={() => setImgFailed(true)}
-                      className="w-13 h-13 rounded-2xl object-cover border border-emerald-300/60 dark:border-emerald-500/40 shrink-0"
+                      className="w-13 h-13 rounded-2xl object-cover border border-emerald-300/70 dark:border-emerald-500/50 shadow-[0_0_20px_-4px_rgba(52,211,153,0.45)] shrink-0"
                     />
                   ) : (
-                    <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-xs">
+                    <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-[0_0_22px_-4px_rgba(52,211,153,0.55)]">
                       {userName ? userName.trim().charAt(0).toUpperCase() : 'U'}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm sm:text-base font-semibold text-[#1C2E1E] dark:text-white truncate">
+                    <h3 className="font-display text-sm sm:text-base font-semibold text-[#1C2E1E] dark:text-white truncate">
                       {userName}
                     </h3>
                     <p className="text-xs text-neutral-500 dark:text-slate-400 truncate">
@@ -285,7 +285,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
 
                 {/* Quick Snapshot */}
                 <div className="grid grid-cols-3 gap-2 pt-3 border-t border-neutral-100 dark:border-slate-800 text-center">
-                  <div className="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200/60 dark:border-emerald-800/50">
+                  <div className="p-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-700/50 glow-mint">
                     <span className="text-[10px] text-neutral-500 dark:text-slate-400 block">
                       Steps
                     </span>
@@ -293,7 +293,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                       {dailySteps.toLocaleString()}
                     </span>
                   </div>
-                  <div className="p-2 rounded-xl bg-rose-50/70 dark:bg-rose-950/35 border border-rose-200/60 dark:border-rose-800/50">
+                  <div className="p-2 rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-800/50 glow-blush">
                     <span className="text-[10px] text-neutral-500 dark:text-slate-400 block">
                       Intake
                     </span>
@@ -301,7 +301,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                       {totalIntake} kcal
                     </span>
                   </div>
-                  <div className="p-2 rounded-xl bg-neutral-50 dark:bg-slate-800/70 border border-neutral-200/70 dark:border-slate-700">
+                  <div className="p-2 rounded-xl bg-neutral-50/90 dark:bg-slate-800/75 border border-neutral-200/75 dark:border-slate-700">
                     <span className="text-[10px] text-neutral-500 dark:text-slate-400 block">
                       Score
                     </span>
@@ -379,14 +379,14 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                 <button
                   type="submit"
                   disabled={isSavingTargets}
-                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold glow-cta-emerald transition-all cursor-pointer disabled:opacity-60"
                 >
                   {isSavingTargets ? 'Saving Targets...' : 'Save Targets'}
                 </button>
               </form>
 
               {/* 3. Theme Toggle (Light / Dark) */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-neutral-200/80 dark:border-slate-800 shadow-xs space-y-3">
+              <div className="p-4 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-white/90 dark:border-slate-800 glyco-tile space-y-3">
                 <div className="text-xs font-semibold text-[#1C2E1E] dark:text-white">
                   Appearance Theme
                 </div>
@@ -426,7 +426,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                       <motion.span
                         layoutId="profile-theme-pill"
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-lg bg-slate-950 shadow-xs border border-emerald-500/40"
+                        className="absolute inset-0 rounded-lg bg-slate-950 shadow-[0_0_16px_-4px_rgba(52,211,153,0.4)] border border-emerald-500/45"
                       />
                     )}
                     <Moon className="relative z-10 w-3.5 h-3.5 text-emerald-400" />
@@ -436,7 +436,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
               </div>
 
               {/* 4. Export Health Report (PDF) & Share Website */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-neutral-200/80 dark:border-slate-800 shadow-xs space-y-3">
+              <div className="p-4 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-white/90 dark:border-slate-800 glyco-tile space-y-3">
                 <div className="text-xs font-semibold text-[#1C2E1E] dark:text-white">
                   Reports &amp; Sharing
                 </div>
@@ -445,7 +445,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                   <button
                     type="button"
                     onClick={handleDownloadPdf}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold flex items-center justify-center gap-2 glow-cta-emerald transition-all cursor-pointer"
                   >
                     {pdfDownloaded ? (
                       <>

@@ -101,12 +101,15 @@ export const InteractiveHeroSection: React.FC<InteractiveHeroSectionProps> = ({
 
       {/* CONTENT OVERLAY: Directly positioned over the 3D video */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-12 pt-28 pb-16 flex flex-col justify-center min-h-[90vh] lg:min-h-screen">
-        <div className="max-w-2xl">
+        {/* Ambient soft mint halo behind hero typography */}
+        <div className="animate-aura-breathe absolute top-1/3 left-10 w-80 h-80 bg-emerald-300/20 dark:bg-emerald-500/15 rounded-full blur-[110px] pointer-events-none" />
+
+        <div className="relative max-w-2xl">
           {/* Typewriter Daily Health Quote Headline */}
-          <h1 className="text-5xl sm:text-6xl lg:text-7xl xl:text-[76px] font-light tracking-tight text-[#1C2E1E] dark:text-white leading-[1.08] mb-6 whitespace-pre-wrap select-none">
+          <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl xl:text-[78px] font-light tracking-tight text-[#1C2E1E] dark:text-white leading-[1.06] mb-6 whitespace-pre-wrap select-none dark:drop-shadow-[0_0_32px_rgba(52,211,153,0.18)]">
             {displayed}
             {!done && (
-              <span className="inline-block w-[3px] h-[0.9em] bg-[#1C2E1E] dark:bg-emerald-400 ml-1.5 align-middle animate-blink" />
+              <span className="inline-block w-[3px] h-[0.9em] bg-[#1C2E1E] dark:bg-emerald-400 dark:shadow-[0_0_12px_#34d399] ml-1.5 align-middle animate-blink" />
             )}
           </h1>
 
@@ -119,7 +122,7 @@ export const InteractiveHeroSection: React.FC<InteractiveHeroSectionProps> = ({
           <div className="flex flex-wrap items-center gap-3.5 mb-10">
             <button
               onClick={onScanClick}
-              className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs sm:text-sm tracking-wide shadow-lg shadow-emerald-600/25 flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
+              className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs sm:text-sm tracking-wide glow-cta-emerald flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               <span>Analyze a Meal</span>
@@ -127,7 +130,7 @@ export const InteractiveHeroSection: React.FC<InteractiveHeroSectionProps> = ({
 
             <button
               onClick={onScrollDown}
-              className="px-5 py-3.5 rounded-2xl bg-white/75 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-800 border border-neutral-200/80 dark:border-slate-700 text-neutral-800 dark:text-slate-100 font-semibold text-xs sm:text-sm shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
+              className="px-5 py-3.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-800 backdrop-blur-xl border border-white/90 dark:border-slate-700/80 text-neutral-800 dark:text-slate-100 font-semibold text-xs sm:text-sm glyco-tile flex items-center gap-2 cursor-pointer"
             >
               <span>View Dashboard</span>
               <ArrowDown className="w-4 h-4 text-neutral-500 dark:text-slate-400" />
@@ -135,34 +138,34 @@ export const InteractiveHeroSection: React.FC<InteractiveHeroSectionProps> = ({
           </div>
 
           {/* Quick HUD Metrics Strip on the Overlay */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-neutral-200/70 dark:border-slate-800 max-w-lg">
-            <div className="p-3 rounded-2xl bg-white/65 dark:bg-slate-900/75 backdrop-blur-md border border-white/80 dark:border-slate-800 shadow-xs">
-              <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-slate-400 mb-0.5">
-                <Footprints className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-5 border-t border-neutral-200/70 dark:border-slate-800/80 max-w-lg">
+            <div className="p-3.5 rounded-2xl bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl border border-white/90 dark:border-slate-700/70 glyco-tile">
+              <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-slate-400 mb-1">
+                <Footprints className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 drop-shadow-[0_0_8px_rgba(244,114,182,0.5)]" />
                 <span>Steps Today</span>
               </div>
-              <div className="text-xl font-bold text-[#1C2E1E] dark:text-white tabular-nums">
+              <div className="text-xl font-bold text-[#1C2E1E] dark:text-white tabular-nums font-display">
                 {steps.toLocaleString()}
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-white/65 dark:bg-slate-900/75 backdrop-blur-md border border-white/80 dark:border-slate-800 shadow-xs">
-              <div className="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 mb-0.5">
-                <Flame className="w-3.5 h-3.5" />
+            <div className="p-3.5 rounded-2xl bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl border border-rose-200/70 dark:border-rose-500/25 glyco-tile glow-blush">
+              <div className="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 mb-1">
+                <Flame className="w-3.5 h-3.5 drop-shadow-[0_0_8px_rgba(244,114,182,0.6)]" />
                 <span>Walking Burn</span>
               </div>
-              <div className="text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+              <div className="text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums font-display">
                 -{caloriesBurned}{' '}
                 <span className="text-xs font-normal text-neutral-500 dark:text-slate-400">kcal</span>
               </div>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 p-3 rounded-2xl bg-white/65 dark:bg-slate-900/75 backdrop-blur-md border border-white/80 dark:border-slate-800 shadow-xs">
-              <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 mb-0.5">
-                <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <div className="col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl border border-emerald-200/80 dark:border-emerald-500/30 glyco-tile glow-mint">
+              <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 mb-1">
+                <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
                 <span>Metabolic Score</span>
               </div>
-              <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+              <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums font-display">
                 {metabolicScore} <span className="text-xs font-normal text-neutral-500 dark:text-slate-400">/ 100</span>
               </div>
             </div>

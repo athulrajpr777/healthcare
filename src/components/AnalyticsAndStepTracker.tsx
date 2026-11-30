@@ -63,23 +63,23 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 items-stretch">
       {/* Left Column: Step Counter & Walking Activity */}
-      <div className="bg-white/45 dark:bg-slate-900/75 backdrop-blur-xl border border-white/60 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-xl shadow-emerald-950/5 relative overflow-hidden flex flex-col justify-between transition-colors">
+      <div className="glyco-card rounded-3xl p-6 md:p-8 overflow-hidden flex flex-col justify-between">
         {/* Soft glow */}
-        <div className="absolute -top-16 -right-16 w-48 h-48 bg-rose-200/20 dark:bg-rose-500/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="animate-aura-breathe absolute -top-16 -right-16 w-56 h-56 bg-rose-300/25 dark:bg-rose-500/15 rounded-full blur-2xl pointer-events-none" />
 
-        <div>
+        <div className="relative z-10">
           {/* Header & Toggle */}
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
                 isWalking 
-                  ? 'bg-rose-500 text-white shadow-md shadow-rose-500/30' 
-                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/60'
+                  ? 'bg-rose-500 text-white glow-cta-rose' 
+                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-rose-700/60 shadow-[0_0_18px_-4px_rgba(244,114,182,0.35)]'
               }`}>
                 <Footprints className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white">
+                <h3 className="font-display text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white">
                   Walking &amp; Step Counter
                 </h3>
                 <p className="text-xs text-neutral-500 dark:text-slate-400">
@@ -91,10 +91,10 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
             {/* "Start Walk" Toggle */}
             <button
               onClick={() => setIsWalking(!isWalking)}
-              className={`px-4 py-2 rounded-2xl text-xs font-semibold flex items-center gap-2 transition-all shadow-xs active:scale-95 cursor-pointer ${
+              className={`px-4 py-2 rounded-2xl text-xs font-semibold flex items-center gap-2 transition-all active:scale-95 cursor-pointer ${
                 isWalking
-                  ? 'bg-rose-500 text-white shadow-rose-500/25 ring-2 ring-rose-300'
-                  : 'bg-[#1C2E1E] dark:bg-emerald-600 hover:bg-[#28422b] dark:hover:bg-emerald-500 text-white'
+                  ? 'bg-rose-500 hover:bg-rose-400 text-white glow-cta-rose ring-2 ring-rose-300/70'
+                  : 'bg-[#1C2E1E] dark:bg-gradient-to-r dark:from-emerald-600 dark:to-teal-600 hover:bg-[#28422b] dark:hover:from-emerald-500 dark:hover:to-teal-500 text-white shadow-[0_8px_22px_-6px_rgba(28,46,30,0.4)] dark:glow-cta-emerald'
               }`}
             >
               {isWalking ? (
@@ -127,29 +127,29 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
 
           {/* Step & Calories Burned Metrics */}
           <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="p-4 rounded-2xl bg-white/60 dark:bg-slate-800/70 border border-white/80 dark:border-slate-700/70">
+            <div className="p-4 rounded-2xl bg-white/75 dark:bg-slate-800/70 border border-white/90 dark:border-slate-700/70 glyco-tile">
               <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400 mb-1">
                 <span>Steps Today</span>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">{progressPct}%</span>
               </div>
-              <div className="text-3xl font-bold tracking-tight text-[#1C2E1E] dark:text-white tabular-nums">
+              <div className="font-display text-3xl font-bold tracking-tight text-[#1C2E1E] dark:text-white tabular-nums">
                 {steps.toLocaleString()}
               </div>
-              <div className="w-full bg-neutral-200/70 dark:bg-slate-700 h-1.5 rounded-full mt-2.5 overflow-hidden">
+              <div className="w-full bg-neutral-200/70 dark:bg-slate-700 h-2 rounded-full mt-2.5 overflow-hidden">
                 <div
-                  className="bg-rose-400 h-full rounded-full transition-all duration-500"
+                  className="bg-gradient-to-r from-rose-400 to-pink-500 h-full rounded-full shadow-[0_0_12px_rgba(244,114,182,0.75)] transition-all duration-500"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/35 border border-rose-200/70 dark:border-rose-900/50">
+            <div className="p-4 rounded-2xl bg-rose-50/75 dark:bg-rose-950/40 border border-rose-200/75 dark:border-rose-800/50 glow-blush">
               <div className="flex items-center justify-between text-xs text-rose-700 dark:text-rose-300 mb-1">
                 <span className="flex items-center gap-1 font-semibold">
-                  <Flame className="w-3.5 h-3.5" /> Calories Burned
+                  <Flame className="w-3.5 h-3.5 drop-shadow-[0_0_6px_rgba(244,114,182,0.6)]" /> Calories Burned
                 </span>
               </div>
-              <div className="text-3xl font-bold tracking-tight text-rose-600 dark:text-rose-400 tabular-nums">
+              <div className="font-display text-3xl font-bold tracking-tight text-rose-600 dark:text-rose-400 tabular-nums">
                 -{caloriesBurned}{' '}
                 <span className="text-xs font-normal text-neutral-500 dark:text-slate-400">kcal</span>
               </div>
@@ -161,7 +161,7 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
         </div>
 
         {/* Footer stat */}
-        <div className="pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400">
+        <div className="relative z-10 pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
             <Route className="w-3.5 h-3.5 text-neutral-400 dark:text-slate-500" />
             Estimated Distance: <strong className="text-neutral-800 dark:text-slate-200">{distanceKm} km</strong>
@@ -171,16 +171,16 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
       </div>
 
       {/* Right Column: Analytics AreaChart (Caloric Intake vs Burned) */}
-      <div className="bg-white/45 dark:bg-slate-900/75 backdrop-blur-xl border border-white/60 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-xl shadow-emerald-950/5 relative overflow-hidden flex flex-col justify-between transition-colors">
+      <div className="glyco-card rounded-3xl p-6 md:p-8 overflow-hidden flex flex-col justify-between">
         {/* Soft glow */}
-        <div className="absolute -top-16 -left-16 w-48 h-48 bg-emerald-200/20 dark:bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="animate-aura-breathe absolute -top-16 -left-16 w-56 h-56 bg-emerald-300/25 dark:bg-emerald-500/15 rounded-full blur-2xl pointer-events-none" />
 
-        <div>
+        <div className="relative z-10">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div>
-              <h3 className="text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="font-display text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
                 <span>Caloric Intake vs Burned</span>
               </h3>
               <p className="text-xs text-neutral-500 dark:text-slate-400">
@@ -191,31 +191,45 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
             {/* Legend */}
             <div className="flex items-center gap-3 text-xs">
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#f472b6]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#f472b6] shadow-[0_0_8px_#f472b6]" />
                 <span className="text-neutral-600 dark:text-slate-300">Intake</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#6ee7b7]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#6ee7b7] shadow-[0_0_8px_#34d399]" />
                 <span className="text-neutral-600 dark:text-slate-300">Burned</span>
               </div>
             </div>
           </div>
 
-          {/* Recharts AreaChart with soft pink-to-green gradient fill */}
+          {/* Recharts AreaChart with soft pink-to-green gradient fill & luminous stroke glow */}
           <div className="h-56 w-full pt-2">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   {/* Soft Pink Gradient for Intake */}
                   <linearGradient id="softPinkGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f472b6" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#f472b6" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="#f472b6" stopOpacity={0.48} />
+                    <stop offset="95%" stopColor="#f472b6" stopOpacity={0.02} />
                   </linearGradient>
                   {/* Soft Green Gradient for Burned */}
                   <linearGradient id="softGreenGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6ee7b7" stopOpacity={0.5} />
-                    <stop offset="95%" stopColor="#6ee7b7" stopOpacity={0.05} />
+                    <stop offset="5%" stopColor="#34d399" stopOpacity={0.52} />
+                    <stop offset="95%" stopColor="#34d399" stopOpacity={0.04} />
                   </linearGradient>
+                  <filter id="chartGlowRose" height="200%">
+                    <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+                    <feMerge>
+                      <feMergeNode in="coloredBlur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  <filter id="chartGlowMint" height="200%">
+                    <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+                    <feMerge>
+                      <feMergeNode in="coloredBlur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
                 </defs>
                 <XAxis 
                   dataKey="day" 
@@ -230,10 +244,10 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
                 />
                 <Tooltip 
                   contentStyle={{ 
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)', 
-                    borderColor: 'rgba(229, 231, 235, 0.8)', 
+                    backgroundColor: 'rgba(255, 255, 255, 0.96)', 
+                    borderColor: 'rgba(52, 211, 153, 0.35)', 
                     borderRadius: 14, 
-                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
+                    boxShadow: '0 12px 30px -5px rgba(16, 185, 129, 0.18)',
                     fontSize: 12,
                     color: '#1C2E1E'
                   }}
@@ -246,17 +260,19 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
                   type="monotone" 
                   dataKey="intake" 
                   stroke="#f472b6" 
-                  strokeWidth={2.5} 
+                  strokeWidth={2.75} 
                   fillOpacity={1} 
                   fill="url(#softPinkGrad)" 
+                  filter="url(#chartGlowRose)"
                 />
                 <Area 
                   type="monotone" 
                   dataKey="burned" 
                   stroke="#10b981" 
-                  strokeWidth={2.5} 
+                  strokeWidth={2.75} 
                   fillOpacity={1} 
                   fill="url(#softGreenGrad)" 
+                  filter="url(#chartGlowMint)"
                 />
               </AreaChart>
             </ResponsiveContainer>

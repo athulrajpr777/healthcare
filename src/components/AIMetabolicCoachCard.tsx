@@ -102,19 +102,19 @@ export const AIMetabolicCoachCard: React.FC<AIMetabolicCoachCardProps> = ({
   }, [foodsSignature, fetchInsights]);
 
   return (
-    <div className="w-full bg-white/55 dark:bg-slate-900/75 backdrop-blur-xl border border-white/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-emerald-950/5 relative overflow-hidden transition-colors">
+    <div className="w-full glyco-card rounded-3xl p-6 sm:p-8 overflow-hidden">
       {/* Bioluminescent soft background glows */}
-      <div className="absolute -top-20 -right-20 w-72 h-72 bg-emerald-200/25 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-rose-200/20 dark:bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="animate-aura-breathe absolute -top-20 -right-20 w-80 h-80 bg-emerald-300/25 dark:bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="animate-aura-breathe absolute -bottom-20 -left-20 w-80 h-80 bg-rose-300/20 dark:bg-rose-500/15 rounded-full blur-3xl pointer-events-none" />
 
       {/* Header */}
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-neutral-200/70 dark:border-slate-800">
+      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-neutral-200/70 dark:border-slate-800/80">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500/20 to-teal-400/20 border border-emerald-300/60 dark:border-emerald-700/60 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shadow-xs">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500/25 to-teal-400/25 border border-emerald-300/70 dark:border-emerald-500/45 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shadow-[0_0_22px_-4px_rgba(52,211,153,0.45)]">
             <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div>
-            <h3 className="text-lg sm:text-xl font-medium tracking-tight text-[#1C2E1E] dark:text-white">
+            <h3 className="font-display text-lg sm:text-xl font-medium tracking-tight text-[#1C2E1E] dark:text-white">
               AI Metabolic Coach &amp; Daily Insights
             </h3>
             <p className="text-xs text-neutral-500 dark:text-slate-400">
@@ -172,32 +172,32 @@ export const AIMetabolicCoachCard: React.FC<AIMetabolicCoachCardProps> = ({
           {/* Top Row: Metabolic Score + Daily & Glycemic Summary */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Score Tile */}
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/90 to-teal-50/70 dark:from-emerald-950/50 dark:to-teal-950/40 border border-emerald-200/80 dark:border-emerald-800/60 flex flex-col justify-between">
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/95 to-teal-50/80 dark:from-emerald-950/55 dark:to-teal-950/45 border border-emerald-200/80 dark:border-emerald-700/50 glow-mint flex flex-col justify-between">
               <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-300 mb-2">
                 <span className="flex items-center gap-1.5">
-                  <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
                   Metabolic Score
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 text-[10px] border border-emerald-200 dark:border-emerald-800/70">
+                <span className="px-2 py-0.5 rounded-full bg-white/85 dark:bg-slate-900/85 text-[10px] border border-emerald-200 dark:border-emerald-700/70">
                   {insights.statusLabel}
                 </span>
               </div>
               <div className="flex items-baseline gap-1.5 my-1">
-                <span className="text-4xl font-bold tracking-tight text-[#1C2E1E] dark:text-white tabular-nums">
+                <span className="font-display text-4xl font-bold tracking-tight text-[#1C2E1E] dark:text-white tabular-nums dark:drop-shadow-[0_0_18px_rgba(52,211,153,0.3)]">
                   {insights.metabolicScore}
                 </span>
                 <span className="text-sm text-neutral-500 dark:text-slate-400 font-medium">/ 100</span>
               </div>
-              <div className="w-full h-2 bg-white/80 dark:bg-slate-800 rounded-full overflow-hidden mt-2 border border-emerald-100 dark:border-emerald-900/50">
+              <div className="w-full h-2.5 bg-white/85 dark:bg-slate-800 rounded-full overflow-hidden mt-2 border border-emerald-100 dark:border-emerald-900/50">
                 <div
-                  className="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-700"
+                  className="h-full bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 rounded-full shadow-[0_0_14px_rgba(52,211,153,0.75)] transition-all duration-700"
                   style={{ width: `${insights.metabolicScore}%` }}
                 />
               </div>
             </div>
 
             {/* Daily Summary & Glycemic Stability */}
-            <div className="lg:col-span-2 p-5 rounded-2xl bg-white/75 dark:bg-slate-800/60 border border-neutral-200/80 dark:border-slate-700/70 space-y-3">
+            <div className="lg:col-span-2 p-5 rounded-2xl bg-white/80 dark:bg-slate-800/65 border border-neutral-200/80 dark:border-slate-700/70 glyco-tile space-y-3">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-slate-400 mb-1">
                   Daily Summary
@@ -207,7 +207,7 @@ export const AIMetabolicCoachCard: React.FC<AIMetabolicCoachCardProps> = ({
                 </p>
               </div>
               <div className="pt-2.5 border-t border-neutral-100 dark:border-slate-700/70 flex items-start gap-2">
-                <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 drop-shadow-[0_0_6px_rgba(52,211,153,0.45)]" />
                 <p className="text-xs text-neutral-700 dark:text-slate-300 leading-relaxed">
                   <span className="font-semibold text-[#1C2E1E] dark:text-white">Glycemic Stability: </span>
                   {insights.glycemicAnalysis}
@@ -219,7 +219,7 @@ export const AIMetabolicCoachCard: React.FC<AIMetabolicCoachCardProps> = ({
           {/* Bottom Row: Next Meal Suggestion + Walk Prescription + Action Checklist */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Next Meal Recommendation */}
-            <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-800/50 space-y-1.5">
+            <div className="p-4 rounded-2xl bg-emerald-50/75 dark:bg-emerald-950/40 border border-emerald-200/75 dark:border-emerald-700/50 glow-mint space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                 <Utensils className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Next Meal Suggestion</span>
@@ -230,13 +230,13 @@ export const AIMetabolicCoachCard: React.FC<AIMetabolicCoachCardProps> = ({
             </div>
 
             {/* Post-Meal Walk Prescription */}
-            <div className="p-4 rounded-2xl bg-rose-50/75 dark:bg-rose-950/35 border border-rose-200/70 dark:border-rose-900/50 space-y-1.5">
+            <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/75 dark:border-rose-800/50 glow-blush space-y-1.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
                   <Footprints className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
                   <span>Walk Prescription</span>
                 </div>
-                <span className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800/60">
+                <span className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-white/85 dark:bg-slate-900/85 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800/60">
                   {insights.walkMinutesRecommended} min
                 </span>
               </div>
@@ -244,7 +244,7 @@ export const AIMetabolicCoachCard: React.FC<AIMetabolicCoachCardProps> = ({
             </div>
 
             {/* Actionable Checklist */}
-            <div className="p-4 rounded-2xl bg-white/75 dark:bg-slate-800/60 border border-neutral-200/80 dark:border-slate-700/70 space-y-2">
+            <div className="p-4 rounded-2xl bg-white/80 dark:bg-slate-800/65 border border-neutral-200/80 dark:border-slate-700/70 glyco-tile space-y-2">
               <div className="text-xs font-bold uppercase tracking-wider text-[#1C2E1E] dark:text-white">
                 AI Action Plan
               </div>

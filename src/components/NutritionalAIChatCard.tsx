@@ -390,19 +390,19 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
   };
 
   return (
-    <div className="w-full bg-white/65 dark:bg-slate-900/75 backdrop-blur-xl border border-white/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xl shadow-emerald-950/5 relative overflow-hidden transition-colors">
+    <div className="w-full glyco-card rounded-3xl p-5 sm:p-7 overflow-hidden">
       {/* Ambient soft mint and blush lighting */}
-      <div className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-200/25 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-rose-200/20 dark:bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="animate-aura-breathe absolute -top-24 -right-24 w-80 h-80 bg-emerald-300/25 dark:bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="animate-aura-breathe absolute -bottom-24 -left-24 w-80 h-80 bg-rose-300/20 dark:bg-rose-500/15 rounded-full blur-3xl pointer-events-none" />
 
       {/* Unified Card Header */}
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-neutral-200/80 dark:border-slate-800">
+      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-neutral-200/80 dark:border-slate-800/80">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500/20 to-teal-400/20 border border-emerald-300/60 dark:border-emerald-700/60 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shadow-xs">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500/25 to-teal-400/25 border border-emerald-300/70 dark:border-emerald-500/45 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shadow-[0_0_22px_-4px_rgba(52,211,153,0.45)]">
             <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div>
-            <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#1C2E1E] dark:text-white">
+            <h2 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#1C2E1E] dark:text-white">
               Meal &amp; Nutrition Chat
             </h2>
             <p className="text-xs text-neutral-500 dark:text-slate-400">
@@ -528,10 +528,10 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
               className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
             >
               <div
-                className={`max-w-2xl rounded-2xl p-4 sm:p-5 text-xs sm:text-sm shadow-xs ${
+                className={`max-w-2xl rounded-2xl p-4 sm:p-5 text-xs sm:text-sm ${
                   isUser
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-tr-none'
-                    : 'bg-white/95 dark:bg-slate-800/90 border border-neutral-200/90 dark:border-slate-700 text-neutral-800 dark:text-slate-100 rounded-tl-none shadow-sm'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-tr-none glow-cta-emerald'
+                    : 'bg-white/95 dark:bg-slate-800/90 border border-neutral-200/90 dark:border-slate-700/80 text-neutral-800 dark:text-slate-100 rounded-tl-none glyco-tile'
                 }`}
               >
                 {/* User photo thumbnail with live green laser scan sweep while analyzing */}
@@ -638,7 +638,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
 
                     {/* Good Nutrients (Mint Green) vs Cautionary Notes (Blush Pink) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/50 space-y-1">
+                      <div className="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-700/50 glow-mint space-y-1">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>Good Nutrients</span>
@@ -646,7 +646,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
                         <p className="text-xs font-medium text-emerald-900 dark:text-emerald-200">{msg.parsed.good}</p>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-900/50 space-y-1">
+                      <div className="p-3 rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/50 glow-blush space-y-1">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
                           <AlertCircle className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
                           <span>Cautionary Notes</span>
@@ -661,7 +661,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
 
                     {/* Concise Metabolic Advice */}
                     {msg.parsed.advice && (
-                      <div className="p-2.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200/70 dark:border-teal-800/50 flex items-start gap-2 text-xs text-teal-900 dark:text-teal-200">
+                      <div className="p-2.5 rounded-xl bg-teal-50/75 dark:bg-teal-950/35 border border-teal-200/70 dark:border-teal-800/50 flex items-start gap-2 text-xs text-teal-900 dark:text-teal-200">
                         <Lightbulb className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
                         <span>{msg.parsed.advice}</span>
                       </div>
@@ -673,10 +673,10 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
                         type="button"
                         disabled={isSaved}
                         onClick={() => handleSaveParsedMeal(msg.id, msg.parsed!)}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                           isSaved
-                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default'
-                            : 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 shadow-[0_0_16px_-4px_rgba(52,211,153,0.4)] cursor-default'
+                            : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white glow-cta-emerald active:scale-95'
                         }`}
                       >
                         {isSaved ? (
@@ -793,7 +793,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
               }
             }}
             disabled={isAnalyzing}
-            className="w-full px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-neutral-200 dark:border-slate-700 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-slate-400 focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400 transition-all shadow-inner"
+            className="w-full px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-800/90 border border-neutral-200 dark:border-slate-700 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-slate-400 focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400 focus:shadow-[0_0_24px_-4px_rgba(16,185,129,0.35)] transition-all shadow-inner"
           />
         </div>
 
@@ -801,7 +801,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
           type="button"
           onClick={() => void submitMessage()}
           disabled={isAnalyzing || (!inputText.trim() && !attachedImage)}
-          className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed shrink-0 flex items-center gap-1.5"
+          className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold glow-cta-emerald transition-all cursor-pointer disabled:cursor-not-allowed shrink-0 flex items-center gap-1.5"
           aria-label="Send message"
         >
           <Send className="w-4 h-4" />
