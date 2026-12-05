@@ -5,6 +5,7 @@ import { Sparkles, Camera, ArrowDown, Footprints, Flame, Activity } from 'lucide
 interface InteractiveHeroSectionProps {
   steps: number;
   metabolicScore?: number;
+  isIntroDone?: boolean;
   onScanClick: () => void;
   onScrollDown: () => void;
 }
@@ -12,11 +13,12 @@ interface InteractiveHeroSectionProps {
 export const InteractiveHeroSection: React.FC<InteractiveHeroSectionProps> = ({
   steps,
   metabolicScore = 89,
+  isIntroDone = true,
   onScanClick,
   onScrollDown,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { displayed, done } = useTypewriter('Nourish to flourish.', 55, 300);
+  const { displayed, done } = useTypewriter('Nourish to flourish.', 55, 220, isIntroDone);
 
   // Silky-Smooth Mouse Scrubbing Loop
   useEffect(() => {

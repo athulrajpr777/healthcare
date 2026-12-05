@@ -130,7 +130,7 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
             <div className="p-4 rounded-2xl bg-white/75 dark:bg-slate-800/70 border border-white/90 dark:border-slate-700/70 glyco-tile">
               <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400 mb-1">
                 <span>Steps Today</span>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">{progressPct}%</span>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">{progressPct}%</span>
               </div>
               <div className="font-display text-3xl font-bold tracking-tight text-[#1C2E1E] dark:text-white tabular-nums">
                 {steps.toLocaleString()}
@@ -161,12 +161,12 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
         </div>
 
         {/* Footer stat */}
-        <div className="relative z-10 pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400">
+        <div className="relative z-10 pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400 tabular-nums">
           <span className="flex items-center gap-1.5">
             <Route className="w-3.5 h-3.5 text-neutral-400 dark:text-slate-500" />
-            Estimated Distance: <strong className="text-neutral-800 dark:text-slate-200">{distanceKm} km</strong>
+            Estimated Distance: <strong className="text-neutral-800 dark:text-slate-200 tabular-nums">{distanceKm} km</strong>
           </span>
-          <span>Goal: {safeStepGoal.toLocaleString()} steps</span>
+          <span className="tabular-nums">Goal: {safeStepGoal.toLocaleString()} steps</span>
         </div>
       </div>
 
@@ -183,7 +183,7 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
                 <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
                 <span>Caloric Intake vs Burned</span>
               </h3>
-              <p className="text-xs text-neutral-500 dark:text-slate-400">
+              <p className="text-xs text-neutral-500 dark:text-slate-400 tabular-nums">
                 Today: {todayIntake} / {calorieTarget.toLocaleString()} kcal target ({savedFoods.length} saved meal{savedFoods.length === 1 ? '' : 's'})
               </p>
             </div>
@@ -202,7 +202,7 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
           </div>
 
           {/* Recharts AreaChart with soft pink-to-green gradient fill & luminous stroke glow */}
-          <div className="h-56 w-full pt-2">
+          <div className="h-56 w-full pt-2 tabular-nums">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
@@ -249,7 +249,8 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
                     borderRadius: 14, 
                     boxShadow: '0 12px 30px -5px rgba(16, 185, 129, 0.18)',
                     fontSize: 12,
-                    color: '#1C2E1E'
+                    color: '#1C2E1E',
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                   formatter={(val: any, name: any) => [
                     `${val} kcal`, 
@@ -279,9 +280,9 @@ export const AnalyticsAndStepTracker: React.FC<AnalyticsAndStepTrackerProps> = (
           </div>
         </div>
 
-        <div className="pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400">
+        <div className="relative z-10 pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-neutral-500 dark:text-slate-400 tabular-nums">
           <span>Target: {calorieTarget.toLocaleString()} kcal / day</span>
-          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium tabular-nums">
             Today Burn: -{caloriesBurned} kcal
           </span>
         </div>

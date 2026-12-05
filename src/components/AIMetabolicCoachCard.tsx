@@ -236,7 +236,7 @@ export const AIMetabolicCoachCard: React.FC<AIMetabolicCoachCardProps> = ({
                   <Footprints className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
                   <span>Walk Prescription</span>
                 </div>
-                <span className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-white/85 dark:bg-slate-900/85 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800/60">
+                <span className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-white/85 dark:bg-slate-900/85 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800/60 tabular-nums">
                   {insights.walkMinutesRecommended} min
                 </span>
               </div>

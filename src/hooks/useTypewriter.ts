@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react';
 export function useTypewriter(
   text: string,
   speed: number = 38,
-  startDelay: number = 600
+  startDelay: number = 600,
+  enabled: boolean = true
 ): { displayed: string; done: boolean } {
   const [displayed, setDisplayed] = useState('');
   const [done, setDone] = useState(false);
@@ -11,6 +12,10 @@ export function useTypewriter(
   useEffect(() => {
     setDisplayed('');
     setDone(false);
+
+    if (!enabled) {
+      return;
+    }
 
     let charIndex = 0;
     let intervalId: any = null;
@@ -31,7 +36,7 @@ export function useTypewriter(
       clearTimeout(timeoutId);
       if (intervalId) clearInterval(intervalId);
     };
-  }, [text, speed, startDelay]);
+  }, [text, speed, startDelay, enabled]);
 
   return { displayed, done };
 }

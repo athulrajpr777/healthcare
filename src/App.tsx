@@ -1,13 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { LoginScreen } from './components/LoginScreen';
+import { GlycoLensIntroSplash } from './components/GlycoLensIntroSplash';
 import { GlycoLensNavbar } from './components/GlycoLensNavbar';
 import { InteractiveHeroSection } from './components/InteractiveHeroSection';
 import { NutritionalAIChatCard } from './components/NutritionalAIChatCard';
 import { AIMetabolicCoachCard, MetabolicInsightsData } from './components/AIMetabolicCoachCard';
 import { AnalyticsAndStepTracker, DayDataPoint } from './components/AnalyticsAndStepTracker';
+import { SectionNavStrip } from './components/SectionNavStrip';
 import { ProfileDrawer, ThemeMode } from './components/ProfileDrawer';
 import { MockFoodItem } from './data/mockFoodDb';
-import { Trash2, AlertCircle, X } from 'lucide-react';
+import { computeMacroRatios, getMealBalanceTip } from './utils/mealBalance';
+import { Trash2, AlertCircle, X, Scale, ChevronDown, Footprints, Utensils } from 'lucide-react';
 import {
   auth,
   logoutFirebase,
@@ -80,6 +84,11 @@ export default function App() {
 
   const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
+  const [openFoodTips, setOpenFoodTips] = useState<Record<string, boolean>>({});
+  const [showIntroSplash, setShowIntroSplash] = useState<boolean>(true);
+  const handleIntroComplete = useCallback(() => {
+    setShowIntroSplash(false);
+  }, []);
 
   const stepSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialThemeMountRef = useRef<boolean>(true);
@@ -338,6 +347,7 @@ export default function App() {
     setDailySteps(7420);
     setSavedFoods([]);
     setLatestInsights(null);
+    setShowIntroSplash(true);
     setIsLoggedIn(false);
   };
 
@@ -358,6 +368,7 @@ export default function App() {
           setUserName(name || 'Health Member');
           setUserEmail(email || 'member@glycolens.health');
           setUserPhoto(photo);
+          setShowIntroSplash(true);
           setIsLoggedIn(true);
         }}
       />
@@ -367,6 +378,13 @@ export default function App() {
   // MAIN APPLICATION (Rendered when isLoggedIn === true)
   return (
     <div className="relative flex flex-col min-h-screen bg-[#FAFBF9] dark:bg-slate-950 text-neutral-900 dark:text-slate-100 overflow-x-hidden transition-colors duration-300">
+      {/* Glowing Pre-Landing Intro Splash (transitions smoothly into the main landing page) */}
+      <AnimatePresence mode="wait">
+        {showIntroSplash && (
+          <GlycoLensIntroSplash onComplete={handleIntroComplete} />
+        )}
+      </AnimatePresence>
+
       {/* Ambient bioluminescent background blooms */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
         <div className="animate-aura-breathe absolute top-[38%] -left-28 w-[34rem] h-[34rem] bg-emerald-200/30 dark:bg-emerald-500/12 rounded-full blur-[130px]" />
@@ -423,23 +441,30 @@ export default function App() {
         </div>
       )}
 
-      {/* 3D INTERACTIVE HERO SECTION: First thing seen after login */}
+      {/* 3D INTERACTIVE HERO SECTION: First thing seen after intro splash */}
       <InteractiveHeroSection
         steps={dailySteps}
         metabolicScore={metabolicScore}
+        isIntroDone={!showIntroSplash}
         onScanClick={scrollToMealAnalyzer}
         onScrollDown={scrollToDashboard}
       />
 
       {/* DASHBOARD SUITE: Cleanly scrollable directly below the hero */}
-      <main id="dashboard-suite" className="relative z-10 max-w-7xl mx-auto py-14 sm:py-18 px-6 w-full space-y-12">
+      <main id="dashboard-suite" className="relative z-10 max-w-7xl mx-auto py-12 sm:py-16 px-6 w-full space-y-10 sm:space-y-12">
+        {/* Compact Section Navigation Pill Strip */}
+        <SectionNavStrip savedFoodCount={savedFoods.length} />
+
         {/* Section 1: Unified Meal & Nutrition Chat Analyzer */}
-        <section id="meal-analyzer" className="space-y-4 pt-4 scroll-mt-20">
-          <NutritionalAIChatCard onSaveToAnalytics={handleSaveToAnalytics} />
+        <section id="meal-analyzer" className="space-y-4 pt-2 scroll-mt-36">
+          <NutritionalAIChatCard
+            onSaveToAnalytics={handleSaveToAnalytics}
+            savedFoods={savedFoods}
+          />
         </section>
 
         {/* Section 2: AI Metabolic Coach & Daily Insights */}
-        <section id="ai-coach-section" className="space-y-4 pt-2 scroll-mt-20">
+        <section id="ai-coach-section" className="space-y-4 pt-2 scroll-mt-36">
           <AIMetabolicCoachCard
             savedFoods={savedFoods}
             dailySteps={dailySteps}
@@ -451,7 +476,7 @@ export default function App() {
         </section>
 
         {/* Section 3: Step Counter & Analytics Chart */}
-        <section id="tracker-section" className="space-y-4 pt-2 scroll-mt-20">
+        <section id="tracker-section" className="space-y-4 pt-2 scroll-mt-36">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-2">
             <div>
               <h2 className="font-display text-2xl sm:text-3xl font-light tracking-tight text-[#1C2E1E] dark:text-white">
@@ -474,70 +499,199 @@ export default function App() {
         </section>
 
         {/* Section 4: Saved Food Journal Log */}
-        {savedFoods.length > 0 && (
-          <section className="glyco-card rounded-3xl p-6 sm:p-8 overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-              <div>
-                <h3 className="font-display text-lg font-medium tracking-tight text-[#1C2E1E] dark:text-white">
-                  Today&apos;s Saved Food Logs ({savedFoods.length})
-                </h3>
-                <p className="text-xs text-neutral-500 dark:text-slate-400">
-                  Logged meals synced to your daily calorie &amp; glycemic analytics
-                </p>
-              </div>
-              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 px-3 py-1.5 rounded-full border border-emerald-200/80 dark:border-emerald-700/70 glow-mint w-fit">
-                {savedFoods.reduce((acc, f) => acc + f.calories, 0)} / {dailyCalorieTarget.toLocaleString()} kcal
-              </span>
+        <section id="food-logs-section" className="glyco-card rounded-3xl p-6 sm:p-8 overflow-hidden scroll-mt-36">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div>
+              <h3 className="font-display text-lg sm:text-xl font-medium tracking-tight text-[#1C2E1E] dark:text-white">
+                Today&apos;s Saved Food Logs{' '}
+                <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
+                  ({savedFoods.length})
+                </span>
+              </h3>
+              <p className="text-xs text-neutral-500 dark:text-slate-400">
+                Logged meals synced to your daily calorie &amp; glycemic analytics
+              </p>
             </div>
+            <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 px-3.5 py-1.5 rounded-full border border-emerald-200/80 dark:border-emerald-700/70 glow-mint w-fit tabular-nums">
+              {savedFoods.reduce((acc, f) => acc + (Number(f.calories) || 0), 0).toLocaleString()} / {dailyCalorieTarget.toLocaleString()} kcal
+            </span>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {savedFoods.map((meal, idx) => (
-                <div
-                  key={`${meal.id}-${idx}`}
-                  className="p-4 rounded-2xl bg-white/90 dark:bg-slate-800/85 border border-neutral-200/80 dark:border-slate-700/80 glyco-tile flex flex-col justify-between group relative hover:-translate-y-0.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteFood(meal.id)}
-                    title="Remove meal log"
-                    className="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-neutral-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+          {savedFoods.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+              {savedFoods.map((meal, idx) => {
+                const ratios = computeMacroRatios(meal.protein, meal.carbs, meal.fat);
+                const balanceTip = getMealBalanceTip(meal);
+                const tipKey = `${meal.id}-${idx}`;
+                const isTipOpen = Boolean(openFoodTips[tipKey]);
+
+                return (
+                  <div
+                    key={tipKey}
+                    className="p-4 rounded-2xl bg-white/90 dark:bg-slate-800/85 border border-neutral-200/80 dark:border-slate-700/80 glyco-tile flex flex-col justify-between group relative hover:-translate-y-0.5 space-y-3"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteFood(meal.id)}
+                      title="Remove meal log"
+                      aria-label={`Remove ${meal.name}`}
+                      className="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-neutral-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
 
-                  <div className="flex items-center gap-3 mb-2.5 pr-6">
-                    {meal.imageUrl && (
-                      <img
-                        src={meal.imageUrl}
-                        alt={meal.name}
-                        className="w-12 h-12 rounded-xl object-cover border border-neutral-200 dark:border-slate-700 shrink-0"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <h4 className="text-xs sm:text-sm font-bold text-[#1C2E1E] dark:text-white truncate">
-                        {meal.name}
-                      </h4>
-                      <span className="text-[11px] text-neutral-500 dark:text-slate-400 block">
-                        {meal.calories} kcal · {meal.protein} protein
-                      </span>
+                    <div className="flex items-center gap-3 pr-6">
+                      {meal.imageUrl && (
+                        <img
+                          src={meal.imageUrl}
+                          alt={meal.name}
+                          className="w-12 h-12 rounded-xl object-cover border border-neutral-200 dark:border-slate-700 shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <h4 className="text-xs sm:text-sm font-bold text-[#1C2E1E] dark:text-white truncate">
+                          {meal.name}
+                        </h4>
+                        <span className="text-[11px] text-neutral-500 dark:text-slate-400 block tabular-nums">
+                          {meal.calories} kcal · {meal.protein} protein
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Slim Macro Ratio Bar (Protein / Carbs / Fat) */}
+                    <div className="space-y-1.5">
+                      <div
+                        className="w-full h-2 rounded-full overflow-hidden flex bg-neutral-100 dark:bg-slate-700/70"
+                        role="img"
+                        aria-label={`Macros: Protein ${ratios.proteinPct}%, Carbs ${ratios.carbsPct}%, Fat ${ratios.fatPct}%`}
+                      >
+                        <div
+                          className="h-full bg-emerald-500 dark:bg-emerald-400 transition-all duration-300"
+                          style={{ width: `${ratios.proteinPct}%` }}
+                          title={`Protein: ${meal.protein} (${ratios.proteinPct}%)`}
+                        />
+                        <div
+                          className="h-full bg-teal-400 dark:bg-teal-300 transition-all duration-300"
+                          style={{ width: `${ratios.carbsPct}%` }}
+                          title={`Carbs: ${meal.carbs} (${ratios.carbsPct}%)`}
+                        />
+                        <div
+                          className="h-full bg-rose-400 dark:bg-rose-400 transition-all duration-300"
+                          style={{ width: `${ratios.fatPct}%` }}
+                          title={`Fat: ${meal.fat} (${ratios.fatPct}%)`}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] font-medium text-neutral-500 dark:text-slate-400 tabular-nums">
+                        <span className="flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          P {ratios.proteinPct}%
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
+                          C {ratios.carbsPct}%
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                          F {ratios.fatPct}%
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Good & Caution Notes */}
+                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-700/70 text-[11px] space-y-1">
+                      <div className="flex justify-between gap-2 text-emerald-700 dark:text-emerald-400 font-medium">
+                        <span className="shrink-0">Good:</span>
+                        <span className="truncate text-right">{meal.good}</span>
+                      </div>
+                      <div className="flex justify-between gap-2 text-rose-600 dark:text-rose-400 font-medium">
+                        <span className="shrink-0">Caution:</span>
+                        <span className="truncate text-right">{meal.bad}</span>
+                      </div>
+                    </div>
+
+                    {/* Balance Tip Toggle & Expandable Preview */}
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        aria-expanded={isTipOpen}
+                        onClick={() =>
+                          setOpenFoodTips((prev) => ({
+                            ...prev,
+                            [tipKey]: !prev[tipKey],
+                          }))
+                        }
+                        className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-semibold flex items-center justify-between border transition-colors cursor-pointer ${
+                          isTipOpen
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300/80 dark:border-emerald-700'
+                            : 'bg-neutral-50/90 dark:bg-slate-900/60 hover:bg-emerald-50/70 dark:hover:bg-slate-800 text-neutral-700 dark:text-slate-300 border-neutral-200/80 dark:border-slate-700'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Scale className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          <span>Balance Tip</span>
+                        </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                            isTipOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {isTipOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="mt-2 p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/60 text-[11px] space-y-1.5">
+                              <div className="font-semibold text-[#1C2E1E] dark:text-white flex items-center gap-1.5">
+                                <Footprints className="w-3 h-3 text-rose-500 dark:text-rose-400 shrink-0" />
+                                <span>{balanceTip.headline}</span>
+                              </div>
+                              <p className="text-neutral-700 dark:text-slate-300 leading-relaxed">
+                                {balanceTip.suggestion}
+                              </p>
+                              <p className="text-[10px] font-medium text-emerald-800 dark:text-emerald-300 tabular-nums">
+                                {balanceTip.estimatedShift}
+                              </p>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   </div>
-
-                  <div className="pt-2 border-t border-neutral-100 dark:border-slate-700/70 text-[11px] space-y-1">
-                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
-                      <span>Good:</span>
-                      <span className="truncate max-w-[130px]">{meal.good}</span>
-                    </div>
-                    <div className="flex justify-between text-rose-600 dark:text-rose-400 font-medium">
-                      <span>Caution:</span>
-                      <span className="truncate max-w-[130px]">{meal.bad}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-          </section>
-        )}
+          ) : (
+            <div className="p-6 rounded-2xl bg-white/75 dark:bg-slate-900/60 border border-dashed border-neutral-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <Utensils className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs sm:text-sm font-semibold text-[#1C2E1E] dark:text-white">
+                    No saved meals yet today
+                  </p>
+                  <p className="text-xs text-neutral-500 dark:text-slate-400">
+                    Analyze a meal above and click &ldquo;Save to Analytics&rdquo; to view macro ratio bars and balance tips here.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={scrollToMealAnalyzer}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold glow-cta-emerald whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Analyze a Meal
+              </button>
+            </div>
+          )}
+        </section>
       </main>
 
       {/* Footer */}

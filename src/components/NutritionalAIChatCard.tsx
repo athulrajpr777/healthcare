@@ -14,13 +14,18 @@ import {
   SwitchCamera,
   Lightbulb,
   RotateCcw,
+  Scale,
+  Footprints,
+  ChevronDown,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { MockFoodItem } from '../data/mockFoodDb';
 import { safeFetchJson } from '../utils/safeFetchJson';
+import { getMealBalanceTip } from '../utils/mealBalance';
 
 interface NutritionalAIChatCardProps {
   onSaveToAnalytics: (food: MockFoodItem) => void;
+  savedFoods?: MockFoodItem[];
 }
 
 interface ParsedMealBreakdown {
@@ -72,6 +77,7 @@ function normalizeSpikeLevel(value?: string): 'Low' | 'Medium' | 'High' {
 
 export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
   onSaveToAnalytics,
+  savedFoods = [],
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -81,6 +87,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [savedMessageIds, setSavedMessageIds] = useState<Record<string, boolean>>({});
+  const [openBalanceTips, setOpenBalanceTips] = useState<Record<string, boolean>>({});
   const [timeContext, setTimeContext] = useState(() => getTimeContext());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -386,8 +393,42 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
     setAttachedImage(null);
     setCameraError(null);
     setSavedMessageIds({});
+    setOpenBalanceTips({});
     setMessages([createInitialGreeting()]);
   };
+
+  const toggleBalanceTip = (msgId: string) => {
+    setOpenBalanceTips((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
+  };
+
+  const quickTapChips = React.useMemo(() => {
+    const seen = new Set<string>();
+    const recentItems: Array<{ label: string; prompt: string; isRecent?: boolean }> = [];
+
+    for (const item of savedFoods) {
+      const cleanName = item.name?.trim();
+      if (!cleanName) continue;
+      const key = cleanName.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      recentItems.push({
+        label: cleanName,
+        prompt: `Analyze ${cleanName} again and suggest a portion or pairing tip`,
+        isRecent: true,
+      });
+      if (recentItems.length >= 3) break;
+    }
+
+    const defaultPrompts: Array<{ label: string; prompt: string; isRecent?: boolean }> = [
+      { label: 'Oatmeal with berries', prompt: 'I ate oatmeal with blueberries and chia seeds' },
+      { label: 'Chicken & quinoa bowl', prompt: 'I ate a grilled chicken and quinoa bowl with greens' },
+      { label: 'Iced latte & croissant', prompt: 'I had an iced latte and a butter croissant' },
+      { label: 'High-protein snack ideas', prompt: 'Suggest 3 quick high-protein snacks that keep blood sugar steady' },
+      { label: 'Steady blood sugar tip', prompt: 'How can I reduce a blood sugar spike after a carb-heavy meal?' },
+    ].filter((p) => !seen.has(p.label.toLowerCase()));
+
+    return [...recentItems, ...defaultPrompts].slice(0, 6);
+  }, [savedFoods]);
 
   return (
     <div className="w-full glyco-card rounded-3xl p-5 sm:p-7 overflow-hidden">
@@ -667,31 +708,89 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
                       </div>
                     )}
 
-                    {/* Save to Analytics Button inside Conversation */}
-                    <div className="pt-1 flex items-center justify-end">
-                      <button
-                        type="button"
-                        disabled={isSaved}
-                        onClick={() => handleSaveParsedMeal(msg.id, msg.parsed!)}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                          isSaved
-                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 shadow-[0_0_16px_-4px_rgba(52,211,153,0.4)] cursor-default'
-                            : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white glow-cta-emerald active:scale-95'
-                        }`}
-                      >
-                        {isSaved ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Saved to Analytics</span>
-                          </>
-                        ) : (
-                          <>
-                            <BookmarkPlus className="w-3.5 h-3.5" />
-                            <span>Save to Analytics</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
+                    {/* Balance Tip & Save to Analytics Row */}
+                    {(() => {
+                      const isTipOpen = Boolean(openBalanceTips[msg.id]);
+                      const balanceTip = getMealBalanceTip(msg.parsed!);
+
+                      return (
+                        <div className="space-y-2.5 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              aria-expanded={isTipOpen}
+                              onClick={() => toggleBalanceTip(msg.id)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
+                                isTipOpen
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 glow-mint'
+                                  : 'bg-white/90 dark:bg-slate-900/80 hover:bg-emerald-50/80 dark:hover:bg-slate-800 text-neutral-700 dark:text-slate-200 border-neutral-200/90 dark:border-slate-700'
+                              }`}
+                            >
+                              <Scale className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>Balance Tip</span>
+                              <ChevronDown
+                                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                  isTipOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isSaved}
+                              onClick={() => handleSaveParsedMeal(msg.id, msg.parsed!)}
+                              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                                isSaved
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 shadow-[0_0_16px_-4px_rgba(52,211,153,0.4)] cursor-default'
+                                  : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white glow-cta-emerald active:scale-95'
+                              }`}
+                            >
+                              {isSaved ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>Saved to Analytics</span>
+                                </>
+                              ) : (
+                                <>
+                                  <BookmarkPlus className="w-3.5 h-3.5" />
+                                  <span>Save to Analytics</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          <AnimatePresence initial={false}>
+                            {isTipOpen && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-50/90 via-white/90 to-rose-50/60 dark:from-emerald-950/45 dark:via-slate-900/90 dark:to-rose-950/35 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-[#1C2E1E] dark:text-white flex items-center gap-1.5">
+                                      <Footprints className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
+                                      <span>{balanceTip.headline}</span>
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                                      +{balanceTip.walkMinutes} min walk · {balanceTip.targetCurve} curve
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-neutral-700 dark:text-slate-300 leading-relaxed">
+                                    {balanceTip.suggestion}
+                                  </p>
+                                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 pt-1.5 border-t border-emerald-200/60 dark:border-emerald-800/50 tabular-nums">
+                                    {balanceTip.estimatedShift}
+                                  </p>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : (
                   <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
@@ -741,15 +840,38 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
         </div>
       )}
 
-      {/* Unified Chat Input Bar: Camera + Gallery Upload + Text Input + Send */}
-      <div className="relative z-10 mt-4 pt-3 border-t border-neutral-200/70 dark:border-slate-800 flex items-center gap-2">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleGalleryUpload}
-          className="hidden"
-        />
+      {/* Quick-Tap Meal Chips Row directly above the unified chat composer */}
+      <div className="relative z-10 mt-4 pt-3 border-t border-neutral-200/70 dark:border-slate-800/80">
+        <div
+          className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2"
+          aria-label="Quick meal and nutrition prompts"
+        >
+          {quickTapChips.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={isAnalyzing}
+              onClick={() => void submitMessage(chip.prompt)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                chip.isRecent
+                  ? 'bg-emerald-50/90 dark:bg-emerald-950/50 hover:bg-emerald-100/90 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-700/60'
+                  : 'bg-white/85 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-slate-700 text-neutral-700 dark:text-slate-200 hover:text-emerald-800 dark:hover:text-emerald-300 border-neutral-200/90 dark:border-slate-700'
+              }`}
+            >
+              {chip.isRecent ? `Recent: ${chip.label}` : chip.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Unified Chat Input Bar: Camera + Gallery Upload + Text Input + Send */}
+        <div className="flex items-center gap-2 pt-1">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleGalleryUpload}
+            className="hidden"
+          />
 
         {/* 1. Camera Capture Button */}
         <button
@@ -807,6 +929,7 @@ export const NutritionalAIChatCard: React.FC<NutritionalAIChatCardProps> = ({
           <Send className="w-4 h-4" />
           <span className="hidden sm:inline">Send</span>
         </button>
+        </div>
       </div>
     </div>
   );
